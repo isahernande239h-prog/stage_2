@@ -16,5 +16,6 @@
         <module>ingestion-service</module>
         <module>indexing-service</module>
         <module>search-service</module>
+        <module>control-module</module>
     </modules>
 </project>
