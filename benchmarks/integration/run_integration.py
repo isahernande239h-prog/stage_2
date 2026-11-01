@@ -16,6 +16,7 @@ Resultados en benchmarks/results/*.csv. Al relanzar se saltan las ejecuciones qu
 """
 import argparse
 import csv
+import hashlib
 import json
 import platform
 import shutil
@@ -150,6 +151,20 @@ def save_datamart(data, dest):
     shutil.copy(data / "datamarts" / "datamart.db", dest / "datamarts" / "datamart.db")
 
 
+def datamart_digest(data):
+    """Resumen del contenido final del datamart: tiene que salir igual en todas las configuraciones."""
+    con = sqlite3.connect(str(data / "datamarts" / "datamart.db"))
+    h = hashlib.sha256()
+    postings = 0
+    for term, book_id, tf in con.execute("SELECT term, book_id, tf FROM postings ORDER BY term, book_id"):
+        h.update(f"{term}\t{book_id}\t{tf}\n".encode())
+        postings += 1
+    for row in con.execute("SELECT book_id, title, author, language, year, release_year FROM books ORDER BY book_id"):
+        h.update(("\t".join("" if v is None else str(v) for v in row) + "\n").encode())
+    con.close()
+    return {"postings": postings, "datamart_digest": h.hexdigest()[:16]}
+
+
 def campaign_pipeline(opts):
     results = Csv("pipeline")
     server = serve(opts.cache, MIRROR_PORT)
@@ -183,7 +198,8 @@ def campaign_pipeline(opts):
                 row = {"run_id": run_id, "factor": factor, "workers": workers, "ingestion_replicas": ing,
                        "indexing_replicas": idx, "rep": rep, "books": len(IDS), "indexed": tasks["INDEXED"],
                        "skipped": tasks["SKIPPED"], "failed": tasks["FAILED"], "elapsed_s": round(elapsed, 2),
-                       "books_per_s": round(tasks["INDEXED"] / elapsed, 3), **task_times(data), **resources}
+                       "books_per_s": round(tasks["INDEXED"] / elapsed, 3), **task_times(data), **resources,
+                       **datamart_digest(data)}
                 results.add(row)
                 log(f"pipeline {run_id}: {row['books_per_s']} libros/s, lock_wait {row['lock_wait_ms']} ms")
                 if not (opts.work / "datamart400" / "datamarts" / "datamart.db").exists() and tasks["INDEXED"] == len(IDS):
