@@ -1,0 +1,546 @@
+[
+  {
+    "group": "admin",
+    "name": "encolar 10 libros",
+    "call": "POST :7105/control/books",
+    "expected": "202 + EnqueueResult",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "workflow",
+    "name": "los 10 libros llegan a INDEXED",
+    "call": "GET /control/tasks/{id}",
+    "expected": "INDEXED x10",
+    "ok": true,
+    "detail": "['INDEXED', 'INDEXED', 'INDEXED', 'INDEXED', 'INDEXED', 'INDEXED', 'INDEXED', 'INDEXED', 'INDEXED', 'INDEXED']"
+  },
+  {
+    "group": "frontend",
+    "name": "busqueda por palabra",
+    "call": "GET :7103/search?q=king&limit=100",
+    "expected": "200 + SearchResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "orden por score y book_id",
+    "call": "GET :7103/search?q=king&limit=100",
+    "expected": "200",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "varias palabras = AND",
+    "call": "GET :7103/search?q=king%20england&limit=100",
+    "expected": "200 + SearchResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "limit por defecto = 20",
+    "call": "GET :7103/search?q=time",
+    "expected": "200 + SearchResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "valores de los filtros",
+    "call": "GET :7103/search/filters",
+    "expected": "200 + FiltersResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "filtro language",
+    "call": "GET :7103/search?q=the%20time&language=en&limit=100",
+    "expected": "200 + SearchResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "language en mayusculas se normaliza",
+    "call": "GET :7103/search?q=time&language=EN",
+    "expected": "200",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "filtro language=de",
+    "call": "GET :7103/search?q=de&language=de",
+    "expected": "200 + SearchResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "filtro author (subcadena)",
+    "call": "GET :7103/search?q=king&author=abbott",
+    "expected": "200 + SearchResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "filtro year",
+    "call": "GET :7103/search?q=r%C3%A9flexions&year=1813&limit=100",
+    "expected": "200 + SearchResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "author + language",
+    "call": "GET :7103/search?q=king&author=abbott&language=en",
+    "expected": "200 + SearchResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "language + year sin coincidencias",
+    "call": "GET :7103/search?q=one&language=fi&year=1813",
+    "expected": "200 + SearchResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "sin resultados = 200 y lista vacia",
+    "call": "GET :7103/search?q=dinosaurxyz",
+    "expected": "200 + SearchResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "solo stop words = 200 vacio",
+    "call": "GET :7103/search?q=the%20of%20and",
+    "expected": "200 + SearchResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "paginacion: pagina 1 + 2 = lista completa",
+    "call": "GET :7103/search?q=one&limit=100",
+    "expected": "200 + SearchResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "offset mayor que total = pagina vacia",
+    "call": "GET :7103/search?q=king&offset=5000",
+    "expected": "200 + SearchResponse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "invalido: falta q",
+    "call": "GET :7103/search?",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "invalido: q vacio",
+    "call": "GET :7103/search?q=",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "invalido: q demasiado largo",
+    "call": "GET :7103/search?q=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "invalido: limit=0",
+    "call": "GET :7103/search?q=king&limit=0",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "invalido: limit=101",
+    "call": "GET :7103/search?q=king&limit=101",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "invalido: limit no numerico",
+    "call": "GET :7103/search?q=king&limit=abc",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "invalido: offset negativo",
+    "call": "GET :7103/search?q=king&offset=-1",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "invalido: offset > 10000",
+    "call": "GET :7103/search?q=king&offset=10001",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "invalido: year de 2 cifras",
+    "call": "GET :7103/search?q=king&year=19",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "invalido: year no numerico",
+    "call": "GET :7103/search?q=king&year=abcd",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "invalido: language largo",
+    "call": "GET :7103/search?q=king&language=english",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "invalido: language con cifras",
+    "call": "GET :7103/search?q=king&language=e1",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "invalido: author vacio",
+    "call": "GET :7103/search?q=king&author=",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "ficha de un libro",
+    "call": "GET :7103/books/64344",
+    "expected": "200 + BookDetails",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "libro no indexado = 404",
+    "call": "GET :7103/books/999999",
+    "expected": "404 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "id no valido = 400",
+    "call": "GET :7103/books/abc",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "CORS en GET",
+    "call": "GET :7103/search?q=king",
+    "expected": "200",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "frontend",
+    "name": "CORS preflight (OPTIONS)",
+    "call": "OPTIONS :/search",
+    "expected": "2xx + ACAO",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "group": "operational",
+    "name": "estado de Search",
+    "call": "GET :7103/status",
+    "expected": "200 + SearchStatus",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "operational",
+    "name": "ruta inexistente = 404 con sobre de error",
+    "call": "GET :7103/nada",
+    "expected": "404 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "internal",
+    "name": "lista de ingeridos",
+    "call": "GET :7101/ingest/list",
+    "expected": "200 + IngestList",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "internal",
+    "name": "estado available",
+    "call": "GET :7111/ingest/status/64344",
+    "expected": "200 + IngestStatus",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "internal",
+    "name": "estado not_available",
+    "call": "GET :7101/ingest/status/999999",
+    "expected": "200 + IngestStatus",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "internal",
+    "name": "ingesta repetida = already_available",
+    "call": "POST :7101/ingest/64344",
+    "expected": "200 + IngestResult",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "internal",
+    "name": "libro inexistente = 404",
+    "call": "POST :7101/ingest/999999",
+    "expected": "404 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "internal",
+    "name": "sin marcadores = 422",
+    "call": "POST :7101/ingest/9999998",
+    "expected": "422 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "internal",
+    "name": "id no valido = 400",
+    "call": "POST :7101/ingest/-5",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "internal",
+    "name": "8 ingestas simultaneas del mismo libro en 2 replicas",
+    "call": "POST x8 :/ingest/{id}",
+    "expected": "1 downloaded, resto already_available/409, 1 vez en el registro",
+    "ok": true,
+    "detail": "downloaded=1 listed=1"
+  },
+  {
+    "group": "internal",
+    "name": "indexar un libro ingerido",
+    "call": "POST :7102/index/update/73067",
+    "expected": "200 + IndexUpdateResult",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "internal",
+    "name": "reindexar es idempotente",
+    "call": "POST :7102/index/update/73067",
+    "expected": "200 + IndexUpdateResult",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "internal",
+    "name": "estado del indice",
+    "call": "GET :7102/index/status",
+    "expected": "200 + IndexStatus",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "internal",
+    "name": "visible en la busqueda tras el 200",
+    "call": "GET :7103/books/73067",
+    "expected": "200 + BookDetails",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "internal",
+    "name": "indexar sin ingerir = 409",
+    "call": "POST :7102/index/update/999999",
+    "expected": "409 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "internal",
+    "name": "id no valido = 400",
+    "call": "POST :7102/index/update/0",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "admin",
+    "name": "rebuild aceptado (202)",
+    "call": "POST :7102/index/rebuild",
+    "expected": "202 + RebuildAccepted",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "admin",
+    "name": "rebuild termina y procesa los 11 libros",
+    "call": "GET :/index/rebuild/status",
+    "expected": "completed, 11",
+    "ok": true,
+    "detail": "{'state': 'completed', 'started_at': '2026-11-01T11:57:47.353015Z', 'finished_at': '2026-11-01T11:57:47.485625Z', 'books_processed': 11, 'elapsed_time': '0.1s', 'version': 13} "
+  },
+  {
+    "group": "admin",
+    "name": "la busqueda da lo mismo tras el rebuild",
+    "call": "GET :/search?q=one",
+    "expected": "total=8",
+    "ok": true,
+    "detail": "antes 8, despues 8"
+  },
+  {
+    "group": "admin",
+    "name": "estado del orquestador",
+    "call": "GET :7105/control/status",
+    "expected": "200 + ControlStatus",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "admin",
+    "name": "tarea de un libro",
+    "call": "GET :7105/control/tasks/64344",
+    "expected": "200 + Task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "admin",
+    "name": "tarea inexistente = 404",
+    "call": "GET :7105/control/tasks/424242",
+    "expected": "404 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "admin",
+    "name": "encolar de nuevo = already_known",
+    "call": "POST :7105/control/books",
+    "expected": "202 + EnqueueResult",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "admin",
+    "name": "cuerpo no valido = 400",
+    "call": "POST :7105/control/books",
+    "expected": "400 + Error",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "admin",
+    "name": "parar workers",
+    "call": "POST :7105/control/stop",
+    "expected": "200 + Running",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "admin",
+    "name": "arrancar workers",
+    "call": "POST :7105/control/start",
+    "expected": "200 + Running",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "workflow",
+    "name": "con una replica de ingesta caida el libro se indexa igual (fail-over)",
+    "call": "POST :/control/books",
+    "expected": "INDEXED + SKIPPED",
+    "ok": true,
+    "detail": "['INDEXED', 'SKIPPED']"
+  },
+  {
+    "group": "workflow",
+    "name": "y la busqueda lo encuentra",
+    "call": "GET :7103/books/60198",
+    "expected": "200 + BookDetails",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "operational",
+    "name": "/health de ingestion #1",
+    "call": "GET :7111/health",
+    "expected": "200 + Health",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "operational",
+    "name": "/health de indexing #0",
+    "call": "GET :7102/health",
+    "expected": "200 + Health",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "operational",
+    "name": "/health de search #0",
+    "call": "GET :7103/health",
+    "expected": "200 + Health",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "group": "operational",
+    "name": "/health de control #0",
+    "call": "GET :7105/health",
+    "expected": "200 + Health",
+    "ok": true,
+    "detail": ""
+  }
+]

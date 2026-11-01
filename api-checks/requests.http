@@ -1,0 +1,63 @@
+# Ejemplos para lanzar a mano (REST Client de VS Code / IntelliJ, o copiando la URL en curl).
+# Antes: python scripts/deploy.py start --data data   (puertos por defecto)
+
+### Busqueda simple
+GET http://127.0.0.1:7003/search?q=adventure
+
+### Varias palabras (AND) con paginacion
+GET http://127.0.0.1:7003/search?q=king%20england&offset=0&limit=5
+
+### Filtros combinados
+GET http://127.0.0.1:7003/search?q=love&author=austen&language=en
+
+### Filtro por ano de publicacion original
+GET http://127.0.0.1:7003/search?q=pride&year=1813
+
+### Sin resultados (200 con lista vacia)
+GET http://127.0.0.1:7003/search?q=dinosaurxyz
+
+### Parametro invalido (400)
+GET http://127.0.0.1:7003/search?q=king&limit=500
+
+### Valores de los filtros
+GET http://127.0.0.1:7003/search/filters
+
+### Ficha de un libro
+GET http://127.0.0.1:7003/books/1342
+
+### --- internas (las usa el Control Module) ---
+
+### Ingesta de un libro
+POST http://127.0.0.1:7001/ingest/1342
+
+### Estado de la ingesta
+GET http://127.0.0.1:7001/ingest/status/1342
+
+### Libros ingeridos
+GET http://127.0.0.1:7001/ingest/list
+
+### Indexar un libro ya ingerido
+POST http://127.0.0.1:7002/index/update/1342
+
+### Estado del indice
+GET http://127.0.0.1:7002/index/status
+
+### --- administracion ---
+
+### Encolar libros en el orquestador
+POST http://127.0.0.1:7005/control/books
+Content-Type: application/json
+
+{"book_ids": [1342, 11, 84, 2701]}
+
+### Estado del orquestador
+GET http://127.0.0.1:7005/control/status
+
+### Tarea de un libro
+GET http://127.0.0.1:7005/control/tasks/1342
+
+### Reconstruir el indice (asincrono) y seguirlo
+POST http://127.0.0.1:7002/index/rebuild
+
+###
+GET http://127.0.0.1:7002/index/rebuild/status
