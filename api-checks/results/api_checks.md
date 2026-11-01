@@ -1,6 +1,6 @@
 # Resultado de las comprobaciones de la API
 
-Fecha: 2026-11-01 12:57. Resultado: **68/68 correctas**.
+Fecha: 2026-11-01 15:43. Resultado: **68/68 correctas**.
 
 Cada respuesta se valida tambien con su esquema de `api/openapi.yaml`.
 

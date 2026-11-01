@@ -429,7 +429,7 @@
     "call": "GET :/index/rebuild/status",
     "expected": "completed, 11",
     "ok": true,
-    "detail": "{'state': 'completed', 'started_at': '2026-11-01T11:57:47.353015Z', 'finished_at': '2026-11-01T11:57:47.485625Z', 'books_processed': 11, 'elapsed_time': '0.1s', 'version': 13} "
+    "detail": "{'state': 'completed', 'started_at': '2026-11-01T14:43:19.903686Z', 'finished_at': '2026-11-01T14:43:20.011055Z', 'books_processed': 11, 'elapsed_time': '0.1s', 'version': 13} "
   },
   {
     "group": "admin",
