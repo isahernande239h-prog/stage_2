@@ -11,8 +11,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -107,6 +109,29 @@ class StorageTest {
             assertEquals("whale", rs.getString(1));
             assertEquals(1, Datamart.countBooks(r));
             assertEquals(3, Datamart.version(r));
+        }
+    }
+
+    @Test
+    void failedPublishIsRolledBackAndReleasesTheLock() throws Exception {
+        Datamart dm = new Datamart(data);
+        BookMetadata meta = new BookMetadata("T", "A", "en", null, 2000);
+        Map<String, Integer> bad = new HashMap<>();
+        bad.put("sea", 1);
+        bad.put(null, 1);   // term es NOT NULL: falla a mitad de la transaccion
+        try (Connection w = dm.openWriter()) {
+            dm.publish(w, new Datamart.PreparedBook(1, meta, Map.of("sea", 1), 1, "h", "b"));
+            assertThrows(SQLException.class, () -> dm.publish(w, new Datamart.PreparedBook(2, meta, bad, 2, "h", "b")));
+            // otro escritor coge el bloqueo sin esperar y el libro 2 no ha quedado a medias
+            try (Connection other = dm.openWriter(); Statement st = other.createStatement()) {
+                st.execute("PRAGMA busy_timeout = 0");
+                st.execute("BEGIN IMMEDIATE");
+                st.execute("ROLLBACK");
+            }
+            assertEquals(1, Datamart.countBooks(w));
+            assertEquals(1, Datamart.version(w));
+            // y la conexion sigue sirviendo
+            assertEquals(2, dm.publish(w, new Datamart.PreparedBook(2, meta, Map.of("ship", 1), 1, "h", "b")).version());
         }
     }
 

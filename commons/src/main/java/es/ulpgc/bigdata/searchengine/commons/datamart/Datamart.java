@@ -64,8 +64,9 @@ public class Datamart {
         cfg.setJournalMode(SQLiteConfig.JournalMode.WAL);
         cfg.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
         cfg.setBusyTimeout(BUSY_TIMEOUT_MS);
-        // con IMMEDIATE, sqlite-jdbc hace BEGIN IMMEDIATE en setAutoCommit(false): ahi se espera el bloqueo
-        cfg.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
+        // Las transacciones de escritura se abren y cierran a mano (begin/commit de abajo). Con
+        // TransactionMode.IMMEDIATE, el commit() de sqlite-jdbc hace "commit;" y a continuacion otra vez
+        // "begin immediate;", asi que cada libro cogia el bloqueo de escritura dos veces.
         return cfg.createConnection("jdbc:sqlite:" + file);
     }
 
@@ -79,7 +80,7 @@ public class Datamart {
     /** Publica (o republica) un libro. Repetirlo deja las mismas filas: solo sube la version. */
     public PublishResult publish(Connection writer, PreparedBook book) throws SQLException {
         long t0 = System.nanoTime();
-        writer.setAutoCommit(false);
+        begin(writer);   // aqui se espera el bloqueo de escritura (hasta BUSY_TIMEOUT_MS)
         long t1 = System.nanoTime();
         try {
             try (PreparedStatement del = writer.prepareStatement("DELETE FROM postings WHERE book_id = ?")) {
@@ -88,13 +89,11 @@ public class Datamart {
             }
             insertBook(writer, book);
             long version = bumpVersion(writer);
-            writer.commit();
+            exec(writer, "COMMIT");
             return new PublishResult(version, (t1 - t0) / 1e6, (System.nanoTime() - t1) / 1e6);
         } catch (SQLException | RuntimeException e) {
-            writer.rollback();
+            rollback(writer, e);
             throw e;
-        } finally {
-            writer.setAutoCommit(true);
         }
     }
 
@@ -110,7 +109,7 @@ public class Datamart {
     public long rebuild(Connection writer, List<PreparedBook> prepared,
                         java.util.concurrent.Callable<java.util.Set<Integer>> registered,
                         Preparer preparer) throws Exception {
-        writer.setAutoCommit(false);
+        begin(writer);
         try (Statement st = writer.createStatement()) {
             java.util.Set<Integer> registeredNow = registered.call();
             st.executeUpdate("DELETE FROM postings");
@@ -124,13 +123,30 @@ public class Datamart {
                 if (!done.contains(id)) insertBook(writer, preparer.prepare(id));
             }
             long version = bumpVersion(writer);
-            writer.commit();
+            exec(writer, "COMMIT");
             return version;
         } catch (Exception e) {
-            writer.rollback();
+            rollback(writer, e);
             throw e;
-        } finally {
-            writer.setAutoCommit(true);
+        }
+    }
+
+    private static void begin(Connection c) throws SQLException {
+        exec(c, "BEGIN IMMEDIATE");
+    }
+
+    private static void exec(Connection c, String sql) throws SQLException {
+        try (Statement st = c.createStatement()) {
+            st.execute(sql);
+        }
+    }
+
+    /** Deshace la transaccion sin tapar el error original (SQLite a veces ya la ha deshecho solo). */
+    private static void rollback(Connection c, Exception cause) {
+        try {
+            if (!c.isClosed()) exec(c, "ROLLBACK");
+        } catch (SQLException e) {
+            cause.addSuppressed(e);
         }
     }
 
