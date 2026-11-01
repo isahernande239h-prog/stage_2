@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import es.ulpgc.bigdata.searchengine.commons.Config;
 import io.javalin.Javalin;
+import io.javalin.http.HttpResponseException;
 import io.javalin.json.JavalinGson;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
 import org.slf4j.Logger;
@@ -51,10 +52,10 @@ public final class Server {
             log.error("error en {} {}", ctx.method(), ctx.path(), e);
             ctx.status(500).json(new ApiError(500, "internal_error", e.getMessage()).body());
         });
-        app.error(404, ctx -> {
-            if (ctx.result() == null) {
-                ctx.json(new ApiError(404, "not_found", "no route " + ctx.method() + " " + ctx.path()).body());
-            }
+        // rutas que no existen (404) o metodo equivocado (405): mismo formato de error que el resto
+        app.exception(HttpResponseException.class, (e, ctx) -> {
+            String code = e.getStatus() == 404 ? "not_found" : "http_" + e.getStatus();
+            ctx.status(e.getStatus()).json(new ApiError(e.getStatus(), code, e.getMessage()).body());
         });
 
         app.get("/health", ctx -> {

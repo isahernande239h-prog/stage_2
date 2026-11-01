@@ -13,5 +13,6 @@
 
     <modules>
         <module>commons</module>
+        <module>ingestion-service</module>
     </modules>
 </project>
