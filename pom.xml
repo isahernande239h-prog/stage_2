@@ -15,5 +15,6 @@
         <module>commons</module>
         <module>ingestion-service</module>
         <module>indexing-service</module>
+        <module>search-service</module>
     </modules>
 </project>
