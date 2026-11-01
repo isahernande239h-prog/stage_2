@@ -1,0 +1,2 @@
+"Benchmark","Mode","Threads","Samples","Score","Score Error (99.9%)","Unit","Param: book"
+"es.ulpgc.bigdata.searchengine.benchmark.TextProcessingBenchmark.extractMetadata","avgt",1,10,0.009082,0.000170,"ms/op",/Users/avo/bd_projects/stage_2/sample_data/raw/pg64344.txt

@@ -1,0 +1,2 @@
+"Benchmark","Mode","Threads","Samples","Score","Score Error (99.9%)","Unit","Param: book","Param: dataDir"
+"es.ulpgc.bigdata.searchengine.benchmark.IndexUpdateBenchmark.publishPreparedBook","avgt",4,10,511.563232,383.856676,"ms/op",/Users/avo/bd_projects/stage_2/sample_data/raw/pg64344.txt,/Users/avo/bd_work/s2_bench/datamart400

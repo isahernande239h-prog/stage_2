@@ -1,0 +1,2 @@
+"Benchmark","Mode","Threads","Samples","Score","Score Error (99.9%)","Unit","Param: dataDir"
+"es.ulpgc.bigdata.searchengine.benchmark.QueryBenchmark.rankOnly","avgt",1,10,0.019277,0.002013,"ms/op",/Users/avo/bd_work/s2_bench/datamart400

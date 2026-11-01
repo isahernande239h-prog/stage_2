@@ -150,6 +150,9 @@ en los jar):
 python benchmarks/jmh/run_jmh.py --data ~/bd_work/s2_bench/datamart400
 ```
 
+`--data` es la carpeta con el datamart de 400 libros que deja la campaña `pipeline` de abajo, así que
+hay que lanzar antes esa campaña. Con `--quick` hace menos iteraciones, solo para probar.
+
 Benchmarks de integración (el sistema completo en la máquina, con un espejo local del corpus de 400
 libros de la fase 1):
 
@@ -162,8 +165,11 @@ python benchmarks/analyze.py
 
 `pipeline` cambia los hilos del orquestador y las réplicas de ingesta e indexación; `search` cambia los
 clientes concurrentes, las réplicas de Search y el pool de Jetty. Resultados en `benchmarks/results/`
-(CSV, `tables.md`, `figures/` y `env.json` con los datos del equipo).
+(CSV, `tables.md`, `figures/` y `env.json` con los datos del equipo). En `benchmarks/results/old/`
+está la primera tanda del pipeline, de antes de corregir cómo se abría la transacción de escritura del
+datamart; el informe la compara con la actual.
 
 ## Informe
 
 `report/informe.md`; el PDF se genera con `python report/build_report.py` (necesita Chrome o Chromium).
+La portada sale de `report/cover.json` y el PDF entregado es `report/informe.pdf`.
