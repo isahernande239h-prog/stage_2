@@ -165,7 +165,12 @@ public class SearchIndex {
             List<Map<String, Object>> langs = new ArrayList<>();
             languages.entrySet().stream()
                     .sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
-                    .forEach(e -> langs.add(Map.of("code", e.getKey(), "books", e.getValue())));
+                    .forEach(e -> {
+                        Map<String, Object> lang = new LinkedHashMap<>();
+                        lang.put("code", e.getKey());
+                        lang.put("books", e.getValue());
+                        langs.add(lang);
+                    });
             Map<String, Object> years = new LinkedHashMap<>();
             years.put("min", minYear);
             years.put("max", maxYear);

@@ -23,7 +23,7 @@ public class App {
 
     public static void main(String[] args) throws Exception {
         Config config = new Config();
-        start(config, config.getInt("port", 7000));
+        start(config, config.getInt("port", 7005));
     }
 
     public static Javalin start(Config config, int port) throws Exception {
