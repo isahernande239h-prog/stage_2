@@ -116,7 +116,7 @@ class StorageTest {
         BookMetadata meta = new BookMetadata("T", null, null, null, null);
         List<Datamart.PreparedBook> prepared = List.of(new Datamart.PreparedBook(1, meta, Map.of("a", 1), 1, "h", "b"));
         try (Connection w = dm.openWriter()) {
-            dm.rebuild(w, prepared, Set.of(1, 2), id -> new Datamart.PreparedBook(id, meta, Map.of("b", 1), 1, "h", "b"));
+            dm.rebuild(w, prepared, () -> Set.of(1, 2), id -> new Datamart.PreparedBook(id, meta, Map.of("b", 1), 1, "h", "b"));
             assertEquals(2, Datamart.countBooks(w));
         }
     }

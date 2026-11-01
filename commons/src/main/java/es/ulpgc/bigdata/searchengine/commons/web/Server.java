@@ -2,6 +2,7 @@ package es.ulpgc.bigdata.searchengine.commons.web;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.ToNumberPolicy;
 import es.ulpgc.bigdata.searchengine.commons.Config;
 import io.javalin.Javalin;
 import io.javalin.http.HttpResponseException;
@@ -17,7 +18,8 @@ import java.util.Map;
 
 /** Lo que comparten los tres servicios: JSON con Gson, formato de errores, /health y pool de hilos. */
 public final class Server {
-    public static final Gson GSON = new GsonBuilder().serializeNulls().disableHtmlEscaping().create();
+    public static final Gson GSON = new GsonBuilder().serializeNulls().disableHtmlEscaping()
+            .setObjectToNumberStrategy(ToNumberPolicy.LONG_OR_DOUBLE).create();
     private static final Logger log = LoggerFactory.getLogger(Server.class);
 
     private Server() {}

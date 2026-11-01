@@ -103,13 +103,16 @@ public class Datamart {
     }
 
     /**
-     * Reconstruye todo en una transaccion. Los libros ya preparados se escriben tal cual; si mientras
-     * tanto se ha registrado alguno mas, se prepara aqui dentro para no perderlo.
+     * Reconstruye todo en una transaccion. Los libros ya preparados se escriben tal cual. La lista de
+     * libros registrados se lee despues de tener el bloqueo: si mientras se preparaba se ha ingerido
+     * (e indexado) alguno mas, se prepara aqui dentro para no perderlo al borrar las tablas.
      */
-    public long rebuild(Connection writer, List<PreparedBook> prepared, java.util.Set<Integer> registeredNow,
-                        Preparer preparer) throws SQLException, IOException {
+    public long rebuild(Connection writer, List<PreparedBook> prepared,
+                        java.util.concurrent.Callable<java.util.Set<Integer>> registered,
+                        Preparer preparer) throws Exception {
         writer.setAutoCommit(false);
         try (Statement st = writer.createStatement()) {
+            java.util.Set<Integer> registeredNow = registered.call();
             st.executeUpdate("DELETE FROM postings");
             st.executeUpdate("DELETE FROM books");
             java.util.Set<Integer> done = new java.util.HashSet<>();
@@ -123,7 +126,7 @@ public class Datamart {
             long version = bumpVersion(writer);
             writer.commit();
             return version;
-        } catch (SQLException | IOException | RuntimeException e) {
+        } catch (Exception e) {
             writer.rollback();
             throw e;
         } finally {
