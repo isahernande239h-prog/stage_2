@@ -17,5 +17,6 @@
         <module>indexing-service</module>
         <module>search-service</module>
         <module>control-module</module>
+        <module>load-tester</module>
     </modules>
 </project>

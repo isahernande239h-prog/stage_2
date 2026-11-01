@@ -48,7 +48,7 @@ def wait_health(url, timeout=60):
 class Deployment:
     def __init__(self, data, ingestion=1, indexing=1, search=1, workers=4, gutenberg="https://www.gutenberg.org",
                  min_interval_ms=1000, http_threads=0, heap="1g", base_port=7000, autostart=True,
-                 extra_env=None):
+                 extra_env=None, only_search=False):
         self.data = Path(data).resolve()
         self.replicas = {"ingestion": ingestion, "indexing": indexing, "search": search}
         self.workers = workers
@@ -59,6 +59,7 @@ class Deployment:
         self.base_port = base_port
         self.autostart = autostart
         self.extra_env = extra_env or {}
+        self.only_search = only_search   # para medir la busqueda sobre un datamart ya hecho
         self.processes = []   # (servicio, replica, url, Popen)
 
     def urls(self, service):
@@ -93,6 +94,12 @@ class Deployment:
 
     def _start_all(self):
         started = []
+        if self.only_search:
+            for i in range(self.replicas["search"]):
+                started.append(self._spawn("search", i, {}))
+            for url in started:
+                wait_health(url)
+            return
         for i in range(self.replicas["ingestion"]):
             started.append(self._spawn("ingestion", i, {"GUTENBERG_BASE_URL": self.gutenberg,
                                                          "INGEST_MIN_INTERVAL_MS": str(self.min_interval_ms)}))
