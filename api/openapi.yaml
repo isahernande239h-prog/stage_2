@@ -3,102 +3,102 @@ info:
   title: Search Engine - Stage 2
   version: 1.0.0
   description: |
-    APIs de los servicios del buscador (Ingestion, Indexing, Search) y del Control Module.
-    Todo se ejecuta en una sola maquina; cada servicio tiene su puerto y puede tener varias replicas
-    (ver README). Cada operacion indica quien la ofrece (`x-provider`) y quien la usa (`x-consumers`).
-    El inventario separado por tipo de consumidor esta en `endpoint_inventory.md` y los contratos
-    que no son HTTP (ficheros y bases de datos compartidos) en `coordination_contracts.md`.
+    APIs of the search engine services (Ingestion, Indexing, Search) and of the Control Module.
+    Everything runs on one machine; each service has its own port and can have several replicas
+    (see the README). Each operation says who provides it (`x-provider`) and who uses it (`x-consumers`).
+    The inventory split by type of consumer is in `endpoint_inventory.md`, and the contracts
+    that are not HTTP (shared files and databases) are in `coordination_contracts.md`.
 
-    Todas las respuestas son JSON (`application/json`). Los errores siempre tienen la forma
-    `{"error": {"code": "...", "message": "...", "parameter": "..."}}` (`parameter` solo en errores de validacion).
+    All responses are JSON (`application/json`). Errors always have the form
+    `{"error": {"code": "...", "message": "...", "parameter": "..."}}` (`parameter` only in validation errors).
 servers:
   - url: http://127.0.0.1:7003
-    description: Search Service (replicas en 7013, 7023...)
+    description: Search Service (replicas on 7013, 7023...)
   - url: http://127.0.0.1:7001
-    description: Ingestion Service (replicas en 7011, 7021...)
+    description: Ingestion Service (replicas on 7011, 7021...)
   - url: http://127.0.0.1:7002
-    description: Indexing Service (replicas en 7012, 7022...)
+    description: Indexing Service (replicas on 7012, 7022...)
   - url: http://127.0.0.1:7005
     description: Control Module
 
 tags:
   - name: frontend
-    description: API publica para el front-end (Search Service). Con CORS.
+    description: Public API for the front-end (Search Service). CORS enabled.
   - name: internal
-    description: Llamadas entre componentes. Las usa el Control Module.
+    description: Calls between components. Used by the Control Module.
   - name: admin
-    description: Administracion y operacion (un operador o los scripts).
+    description: Administration and operation (an operator or the scripts).
   - name: operational
-    description: Salud y estado de los procesos.
+    description: Health and status of the processes.
 
 paths:
   /search:
     get:
       tags: [frontend]
-      summary: Busqueda por palabras con filtros opcionales y paginacion
+      summary: Word search with optional filters and pagination
       operationId: search
       x-provider: search-service
-      x-consumers: [front-end, cualquier cliente HTTP, Control Module no]
+      x-consumers: [front-end, any HTTP client, not the Control Module]
       servers:
         - url: http://127.0.0.1:7003
       description: |
-        La consulta `q` se tokeniza igual que los libros (minusculas, letras Unicode, al menos 2
-        caracteres, sin stop words) y un libro coincide si contiene **todos** los terminos (AND).
+        The query `q` is tokenized the same way as the books (lowercase, Unicode letters, at least 2
+        characters, no stop words) and a book matches if it contains **all** the terms (AND).
 
-        Filtros (se combinan con AND entre ellos):
-        - `author`: subcadena del autor, sin distinguir mayusculas.
-        - `language`: codigo ISO 639 exacto (`en`, `fr`, `de`, `fi`...). Se pasa a minusculas.
-          Los idiomas disponibles los devuelve `GET /search/filters`.
-        - `year`: ano de publicacion **original** exacto. Solo algunos libros de Gutenberg lo traen en
-          la cabecera (`Original publication`); un libro sin ano no cumple este filtro.
+        Filters (they are combined with AND):
+        - `author`: substring of the author, case-insensitive.
+        - `language`: exact ISO 639 code (`en`, `fr`, `de`, `fi`...). It is converted to lowercase.
+          The available languages are returned by `GET /search/filters`.
+        - `year`: exact **original** publication year. Only some Gutenberg books have it in
+          the header (`Original publication`); a book without a year doesn't match this filter.
 
-        Orden: puntuacion TF-IDF descendente, `sum tf(t,b) * ln(1 + N/df(t))`, y a igualdad `book_id`
-        ascendente. Es un orden total, asi que las paginas son estables para una misma `index_version`.
+        Order: TF-IDF score descending, `sum tf(t,b) * ln(1 + N/df(t))`, and on ties `book_id`
+        ascending. It is a total order, so pages are stable for the same `index_version`.
 
-        `total` es el numero de libros que cumplen la consulta y los filtros (en todas las paginas);
-        `count` es el numero de resultados de esta pagina. Una consulta valida sin coincidencias (o
-        formada solo por stop words) devuelve 200 con `results` vacio.
+        `total` is the number of books that match the query and the filters (across all pages);
+        `count` is the number of results on this page. A valid query with no matches (or
+        made only of stop words) returns 200 with an empty `results`.
 
-        Toda la respuesta se calcula sobre un mismo estado publicado del indice (una transaccion de
-        lectura), cuya version se devuelve en `index_version`.
+        The whole response is computed on the same published state of the index (one read
+        transaction), and its version is returned in `index_version`.
       parameters:
         - name: q
           in: query
           required: true
-          description: Palabras a buscar (1 a 500 caracteres, no vacio).
+          description: Words to search for (1 to 500 characters, not empty).
           schema: {type: string, minLength: 1, maxLength: 500}
           example: adventure island
         - name: author
           in: query
           required: false
-          description: Subcadena del autor (1 a 200 caracteres).
+          description: Substring of the author (1 to 200 characters).
           schema: {type: string, minLength: 1, maxLength: 200}
           example: stevenson
         - name: language
           in: query
           required: false
-          description: Codigo ISO 639 de 2 o 3 letras.
+          description: ISO 639 code with 2 or 3 letters.
           schema: {type: string, pattern: '^[A-Za-z]{2,3}$'}
           example: en
         - name: year
           in: query
           required: false
-          description: Ano de publicacion original, 4 cifras.
+          description: Original publication year, 4 digits.
           schema: {type: string, pattern: '^[0-9]{4}$'}
           example: '1883'
         - name: offset
           in: query
           required: false
-          description: Posicion del primer resultado de la pagina.
+          description: Position of the first result of the page.
           schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
         - name: limit
           in: query
           required: false
-          description: Resultados por pagina.
+          description: Results per page.
           schema: {type: integer, minimum: 1, maximum: 100, default: 20}
       responses:
         '200':
-          description: Pagina de resultados (puede estar vacia).
+          description: Page of results (can be empty).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SearchResponse'}
@@ -124,16 +124,16 @@ paths:
   /search/filters:
     get:
       tags: [frontend]
-      summary: Valores disponibles para los filtros (idiomas y rango de anos)
+      summary: Available values for the filters (languages and year range)
       operationId: searchFilters
       x-provider: search-service
       x-consumers: [front-end]
       servers:
         - url: http://127.0.0.1:7003
-      description: Para rellenar los desplegables del front-end. Idiomas ordenados por numero de libros.
+      description: To fill the front-end dropdowns. Languages are sorted by number of books.
       responses:
         '200':
-          description: Filtros
+          description: Filters
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FiltersResponse'}
@@ -146,17 +146,17 @@ paths:
   /books/{book_id}:
     get:
       tags: [frontend, internal]
-      summary: Ficha de un libro indexado
+      summary: Details of an indexed book
       operationId: getBook
       x-provider: search-service
-      x-consumers: [front-end, Control Module (comprueba que un libro ya es visible)]
+      x-consumers: [front-end, Control Module (checks that a book is already visible)]
       servers:
         - url: http://127.0.0.1:7003
       parameters:
         - $ref: '#/components/parameters/BookId'
       responses:
         '200':
-          description: Metadatos del libro en la version publicada
+          description: Book metadata in the published version
           content:
             application/json:
               schema: {$ref: '#/components/schemas/BookDetails'}
@@ -164,7 +164,7 @@ paths:
         '400':
           $ref: '#/components/responses/InvalidParameter'
         '404':
-          description: El libro no esta indexado (codigo `book_not_found`).
+          description: The book is not indexed (code `book_not_found`).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -173,15 +173,15 @@ paths:
   /status:
     get:
       tags: [operational]
-      summary: Estado del Search Service (version del indice que esta leyendo)
+      summary: Status of the Search Service (index version it is reading)
       operationId: searchStatus
       x-provider: search-service
-      x-consumers: [operador, scripts de benchmark]
+      x-consumers: [operator, benchmark scripts]
       servers:
         - url: http://127.0.0.1:7003
       responses:
         '200':
-          description: Estado
+          description: Status
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SearchStatus'}
@@ -190,30 +190,30 @@ paths:
   /ingest/{book_id}:
     post:
       tags: [internal]
-      summary: Descarga un libro y lo guarda en el datalake
+      summary: Downloads a book and saves it in the datalake
       operationId: ingestBook
       x-provider: ingestion-service
       x-consumers: [Control Module]
-      x-completion: sincrona
-      x-caller-timeout: 120 s; ante timeout o error 5xx el llamador reintenta con espera exponencial (max. 5 intentos)
+      x-completion: synchronous
+      x-caller-timeout: 120 s; on a timeout or 5xx error the caller retries with exponential backoff (max. 5 attempts)
       servers:
         - url: http://127.0.0.1:7001
       description: |
-        **Sincrona**: un 200 significa que cabecera y cuerpo ya estan escritos (tmp + rename) y que el
-        libro esta anotado en el registro de ingestas, es decir, listo para indexar.
+        **Synchronous**: a 200 means that the header and body are already written (tmp + rename) and that
+        the book is recorded in the ingestion registry, so it is ready to be indexed.
 
-        **Idempotente**: si el libro ya esta disponible devuelve 200 con `status: already_available`
-        sin volver a descargarlo. Si otra peticion (de esta u otra replica) lo esta descargando en ese
-        momento, devuelve 409 `in_progress`; el llamador puede repetir mas tarde. Repetir una ingesta
-        tras un timeout es siempre seguro: la ruta del fichero solo depende del id.
+        **Idempotent**: if the book is already available it returns 200 with `status: already_available`
+        without downloading it again. If another request (from this or another replica) is downloading it
+        at that moment, it returns 409 `in_progress`; the caller can try again later. Repeating an ingestion
+        after a timeout is always safe: the file path only depends on the id.
 
-        El servicio reintenta la descarga hasta 3 veces (1 s y 2 s de espera) y espera
-        `INGEST_MIN_INTERVAL_MS` entre descargas de un mismo proceso por cortesia con gutenberg.org.
+        The service retries the download up to 3 times (waiting 1 s and 2 s) and waits
+        `INGEST_MIN_INTERVAL_MS` between downloads of the same process, to be polite to gutenberg.org.
       parameters:
         - $ref: '#/components/parameters/BookId'
       responses:
         '200':
-          description: Libro descargado ahora (`downloaded`) o que ya estaba (`already_available`)
+          description: Book downloaded now (`downloaded`) or that was already there (`already_available`)
           content:
             application/json:
               schema: {$ref: '#/components/schemas/IngestResult'}
@@ -225,23 +225,23 @@ paths:
         '400':
           $ref: '#/components/responses/InvalidParameter'
         '404':
-          description: El libro no existe en Gutenberg (`book_not_found`). Permanente, no reintentar.
+          description: The book does not exist on Gutenberg (`book_not_found`). Permanent, don't retry.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
         '409':
-          description: Otra peticion esta descargando este libro (`in_progress`). Reintentar mas tarde.
+          description: Another request is downloading this book (`in_progress`). Retry later.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
               example: {error: {code: in_progress, message: book 1342 is being ingested by another request}}
         '422':
-          description: El texto no tiene los marcadores START/END (`unsupported_format`). Permanente.
+          description: The text doesn't have the START/END markers (`unsupported_format`). Permanent.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
         '502':
-          description: Fallo la descarga despues de los reintentos (`upstream_error`). Temporal.
+          description: The download failed after the retries (`upstream_error`). Temporary.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -249,20 +249,20 @@ paths:
   /ingest/status/{book_id}:
     get:
       tags: [internal]
-      summary: Comprueba si un libro esta disponible en el datalake
+      summary: Checks if a book is available in the datalake
       operationId: ingestStatus
       x-provider: ingestion-service
       x-consumers: [Control Module]
       servers:
         - url: http://127.0.0.1:7001
       description: |
-        `available` = sus dos ficheros existen y esta en el registro (contrato de disponibilidad).
-        `in_progress` = alguien tiene el lock del libro. `not_available` = ninguna de las dos.
+        `available` = both of its files exist and it is in the registry (availability contract).
+        `in_progress` = someone holds the lock of the book. `not_available` = neither of the two.
       parameters:
         - $ref: '#/components/parameters/BookId'
       responses:
         '200':
-          description: Estado
+          description: Status
           content:
             application/json:
               schema: {$ref: '#/components/schemas/IngestStatus'}
@@ -273,15 +273,15 @@ paths:
   /ingest/list:
     get:
       tags: [internal, admin]
-      summary: Libros ingeridos (registro de ingestas)
+      summary: Ingested books (ingestion registry)
       operationId: ingestList
       x-provider: ingestion-service
-      x-consumers: [operador, api-checks]
+      x-consumers: [operator, api-checks]
       servers:
         - url: http://127.0.0.1:7001
       responses:
         '200':
-          description: Lista ordenada de ids
+          description: Sorted list of ids
           content:
             application/json:
               schema: {$ref: '#/components/schemas/IngestList'}
@@ -290,31 +290,31 @@ paths:
   /index/update/{book_id}:
     post:
       tags: [internal]
-      summary: Indexa (o reindexa) un libro y publica la actualizacion
+      summary: Indexes (or reindexes) a book and publishes the update
       operationId: indexUpdate
       x-provider: indexing-service
       x-consumers: [Control Module]
-      x-completion: sincrona
-      x-caller-timeout: 120 s; ante timeout, 503 o 5xx el llamador reintenta con espera exponencial (max. 5 intentos)
+      x-completion: synchronous
+      x-caller-timeout: 120 s; on a timeout, 503 or 5xx the caller retries with exponential backoff (max. 5 attempts)
       servers:
         - url: http://127.0.0.1:7002
       description: |
-        Lee el libro del datalake, extrae los metadatos de la cabecera, cuenta los terminos del cuerpo
-        y escribe metadatos, postings y la nueva version en **una sola transaccion**. Un 200 significa
-        que la transaccion esta confirmada: desde ese momento las busquedas ven el libro entero.
+        Reads the book from the datalake, extracts the metadata from the header, counts the terms of the
+        body and writes metadata, postings and the new version in **a single transaction**. A 200 means
+        that the transaction is committed: from that moment on, searches see the whole book.
 
-        Solo acepta libros que cumplen el contrato de disponibilidad (en el registro y con los dos
-        ficheros); si no, 409 `not_ingested`.
+        It only accepts books that meet the availability contract (in the registry and with both
+        files); otherwise, 409 `not_ingested`.
 
-        **Idempotente**: reindexar borra y vuelve a escribir las postings del libro en la misma
-        transaccion; repetir deja las mismas filas y solo aumenta `version`. Varias actualizaciones
-        concurrentes (de varios hilos o replicas) se serializan en el bloqueo de escritura de SQLite
-        (espera maxima 60 s; si se supera, 503 `datamart_busy`).
+        **Idempotent**: reindexing deletes and rewrites the postings of the book in the same
+        transaction; repeating it leaves the same rows and only increases `version`. Several concurrent
+        updates (from several threads or replicas) are serialized on the SQLite write lock
+        (max wait 60 s; if it is exceeded, 503 `datamart_busy`).
       parameters:
         - $ref: '#/components/parameters/BookId'
       responses:
         '200':
-          description: Libro publicado
+          description: Book published
           content:
             application/json:
               schema: {$ref: '#/components/schemas/IndexUpdateResult'}
@@ -322,13 +322,13 @@ paths:
         '400':
           $ref: '#/components/responses/InvalidParameter'
         '409':
-          description: El libro no esta ingerido (`not_ingested`).
+          description: The book has not been ingested (`not_ingested`).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
               example: {error: {code: not_ingested, message: book 77 has not been ingested yet}}
         '503':
-          description: El datamart esta bloqueado por otro escritor demasiado tiempo (`datamart_busy`). Temporal.
+          description: The datamart has been locked by another writer for too long (`datamart_busy`). Temporary.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -336,30 +336,30 @@ paths:
   /index/rebuild:
     post:
       tags: [admin]
-      summary: Reconstruye metadatos e indice a partir de todo el datalake
+      summary: Rebuilds the metadata and the index from the whole datalake
       operationId: indexRebuild
       x-provider: indexing-service
-      x-consumers: [operador]
-      x-completion: asincrona (202); se sigue con GET /index/rebuild/status
+      x-consumers: [operator]
+      x-completion: asynchronous (202); follow it with GET /index/rebuild/status
       servers:
         - url: http://127.0.0.1:7002
       description: |
-        **Asincrona**: 202 significa que se ha aceptado y empezado; la finalizacion o el error se
-        consultan en `GET /index/rebuild/status` (`completed` / `failed`). El resultado se publica en una
-        sola transaccion: hasta el commit las busquedas siguen viendo el indice anterior.
+        **Asynchronous**: 202 means that it has been accepted and started; the end or the error can be
+        checked in `GET /index/rebuild/status` (`completed` / `failed`). The result is published in a
+        single transaction: until the commit, searches keep seeing the previous index.
 
-        Solo puede haber una reconstruccion a la vez entre todas las replicas (fichero
-        `datamarts/rebuild.lock`); una segunda peticion recibe 409 `rebuild_in_progress`. Mientras se
-        escribe, las actualizaciones de libros esperan el bloqueo y se aplican despues (no se pierden).
+        There can only be one rebuild at a time across all the replicas (file
+        `datamarts/rebuild.lock`); a second request gets 409 `rebuild_in_progress`. While it is
+        writing, book updates wait for the lock and are applied afterwards (they are not lost).
       responses:
         '202':
-          description: Aceptada
+          description: Accepted
           content:
             application/json:
               schema: {$ref: '#/components/schemas/RebuildAccepted'}
               example: {status: accepted, status_url: /index/rebuild/status}
         '409':
-          description: Ya hay una en marcha (`rebuild_in_progress`).
+          description: There is already one running (`rebuild_in_progress`).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -367,15 +367,15 @@ paths:
   /index/rebuild/status:
     get:
       tags: [admin]
-      summary: Estado de la ultima reconstruccion
+      summary: Status of the last rebuild
       operationId: indexRebuildStatus
       x-provider: indexing-service
-      x-consumers: [operador]
+      x-consumers: [operator]
       servers:
         - url: http://127.0.0.1:7002
       responses:
         '200':
-          description: Estado
+          description: Status
           content:
             application/json:
               schema: {$ref: '#/components/schemas/RebuildStatus'}
@@ -384,15 +384,15 @@ paths:
   /index/status:
     get:
       tags: [internal, admin]
-      summary: Estadisticas del indice
+      summary: Index statistics
       operationId: indexStatus
       x-provider: indexing-service
-      x-consumers: [operador, scripts de benchmark]
+      x-consumers: [operator, benchmark scripts]
       servers:
         - url: http://127.0.0.1:7002
       responses:
         '200':
-          description: Estado
+          description: Status
           content:
             application/json:
               schema: {$ref: '#/components/schemas/IndexStatus'}
@@ -401,16 +401,16 @@ paths:
   /control/books:
     post:
       tags: [admin]
-      summary: Encola libros para ingerir e indexar
+      summary: Queues books to be ingested and indexed
       operationId: controlEnqueue
       x-provider: control-module
-      x-consumers: [operador, scripts]
-      x-completion: asincrona (202 = tareas guardadas); el progreso se ve en /control/status y /control/tasks/{book_id}
+      x-consumers: [operator, scripts]
+      x-completion: asynchronous (202 = tasks saved); the progress can be seen in /control/status and /control/tasks/{book_id}
       servers:
         - url: http://127.0.0.1:7005
       description: |
-        Guarda una tarea por libro en la cola persistente. **Idempotente**: los libros que ya estaban
-        en la cola no se tocan (`already_known`).
+        Saves one task per book in the persistent queue. **Idempotent**: books that were already
+        in the queue are not touched (`already_known`).
       requestBody:
         required: true
         content:
@@ -419,7 +419,7 @@ paths:
             example: {book_ids: [1342, 11, 84]}
       responses:
         '202':
-          description: Tareas guardadas
+          description: Tasks saved
           content:
             application/json:
               schema: {$ref: '#/components/schemas/EnqueueResult'}
@@ -430,15 +430,15 @@ paths:
   /control/status:
     get:
       tags: [admin]
-      summary: Estado del orquestador y numero de tareas por estado
+      summary: Status of the orchestrator and number of tasks per state
       operationId: controlStatus
       x-provider: control-module
-      x-consumers: [operador, scripts de benchmark]
+      x-consumers: [operator, benchmark scripts]
       servers:
         - url: http://127.0.0.1:7005
       responses:
         '200':
-          description: Estado
+          description: Status
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ControlStatus'}
@@ -446,24 +446,24 @@ paths:
   /control/tasks/{book_id}:
     get:
       tags: [admin]
-      summary: Tarea de un libro (estado, intentos, ultimo error y tiempos)
+      summary: Task of a book (state, attempts, last error and timings)
       operationId: controlTask
       x-provider: control-module
-      x-consumers: [operador]
+      x-consumers: [operator]
       servers:
         - url: http://127.0.0.1:7005
       parameters:
         - $ref: '#/components/parameters/BookId'
       responses:
         '200':
-          description: Tarea
+          description: Task
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Task'}
         '400':
           $ref: '#/components/responses/InvalidParameter'
         '404':
-          description: El libro no esta en la cola (`task_not_found`).
+          description: The book is not in the queue (`task_not_found`).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -471,15 +471,15 @@ paths:
   /control/start:
     post:
       tags: [admin]
-      summary: Arranca los workers (idempotente)
+      summary: Starts the workers (idempotent)
       operationId: controlStart
       x-provider: control-module
-      x-consumers: [operador]
+      x-consumers: [operator]
       servers:
         - url: http://127.0.0.1:7005
       responses:
         '200':
-          description: Workers en marcha
+          description: Workers running
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Running'}
@@ -487,15 +487,15 @@ paths:
   /control/stop:
     post:
       tags: [admin]
-      summary: Para los workers cuando terminan el paso en curso (idempotente)
+      summary: Stops the workers when they finish the current step (idempotent)
       operationId: controlStop
       x-provider: control-module
-      x-consumers: [operador]
+      x-consumers: [operator]
       servers:
         - url: http://127.0.0.1:7005
       responses:
         '200':
-          description: Workers parados
+          description: Workers stopped
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Running'}
@@ -503,14 +503,14 @@ paths:
   /health:
     get:
       tags: [operational]
-      summary: Comprobacion de vida (en los cuatro procesos)
+      summary: Liveness check (in the four processes)
       operationId: health
       x-provider: ingestion-service, indexing-service, search-service, control-module
-      x-consumers: [scripts/deploy.py (espera a que arranquen), api-checks, operador]
-      description: Existe en cada proceso con la misma respuesta. 200 si el proceso esta atendiendo peticiones.
+      x-consumers: [scripts/deploy.py (waits for them to start), api-checks, operator]
+      description: It exists in every process with the same response. 200 if the process is serving requests.
       responses:
         '200':
-          description: Proceso vivo
+          description: Process alive
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Health'}
@@ -522,13 +522,13 @@ components:
       name: book_id
       in: path
       required: true
-      description: Id de Project Gutenberg (entero entre 1 y 9999999).
+      description: Project Gutenberg id (integer between 1 and 9999999).
       schema: {type: integer, minimum: 1, maximum: 9999999}
       example: 1342
 
   responses:
     InvalidParameter:
-      description: Parametro mal formado (`invalid_parameter`); `parameter` indica cual.
+      description: Malformed parameter (`invalid_parameter`); `parameter` says which one.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
@@ -553,29 +553,29 @@ components:
       properties:
         book_id: {type: integer}
         title: {type: string, nullable: true}
-        author: {type: string, nullable: true, description: Autores separados por "; "}
-        language: {type: string, nullable: true, description: Codigo ISO 639}
-        year: {type: integer, nullable: true, description: Ano de publicacion original (si se conoce)}
-        score: {type: number, description: Puntuacion TF-IDF}
+        author: {type: string, nullable: true, description: Authors separated by "; "}
+        language: {type: string, nullable: true, description: ISO 639 code}
+        year: {type: integer, nullable: true, description: Original publication year (if known)}
+        score: {type: number, description: TF-IDF score}
 
     SearchResponse:
       type: object
       required: [query, terms, filters, total, offset, limit, count, index_version, results]
       properties:
         query: {type: string}
-        terms: {type: array, items: {type: string}, description: Terminos realmente buscados tras tokenizar}
+        terms: {type: array, items: {type: string}, description: Terms actually searched after tokenizing}
         filters:
           type: object
-          description: Solo los filtros que se han usado
+          description: Only the filters that were used
           properties:
             author: {type: string}
             language: {type: string}
             year: {type: integer}
-        total: {type: integer, description: Coincidencias en todas las paginas}
+        total: {type: integer, description: Matches across all pages}
         offset: {type: integer}
         limit: {type: integer}
-        count: {type: integer, description: Resultados en esta pagina}
-        index_version: {type: integer, description: Version publicada del indice que se ha leido}
+        count: {type: integer, description: Results on this page}
+        index_version: {type: integer, description: Published version of the index that was read}
         results: {type: array, items: {$ref: '#/components/schemas/SearchResult'}}
 
     FiltersResponse:
@@ -608,8 +608,8 @@ components:
         author: {type: string, nullable: true}
         language: {type: string, nullable: true}
         year: {type: integer, nullable: true}
-        release_year: {type: integer, nullable: true, description: Ano de publicacion en Gutenberg}
-        terms: {type: integer, description: Terminos distintos}
+        release_year: {type: integer, nullable: true, description: Year of publication on Gutenberg}
+        terms: {type: integer, description: Distinct terms}
         tokens: {type: integer}
         indexed_at: {type: string, format: date-time}
         index_version: {type: integer}
@@ -628,8 +628,8 @@ components:
       properties:
         book_id: {type: integer}
         status: {type: string, enum: [downloaded, already_available]}
-        path: {type: string, description: Carpeta del libro en el datalake (layout por rangos)}
-        bytes: {type: integer, description: Bytes escritos (solo si se ha descargado ahora)}
+        path: {type: string, description: Folder of the book in the datalake (range layout)}
+        bytes: {type: integer, description: Bytes written (only if it was downloaded now)}
 
     IngestStatus:
       type: object
@@ -652,13 +652,13 @@ components:
       properties:
         book_id: {type: integer}
         index: {type: string, enum: [updated]}
-        version: {type: integer, description: Version publicada tras esta actualizacion}
+        version: {type: integer, description: Published version after this update}
         terms: {type: integer}
         tokens: {type: integer}
         timings_ms:
           type: object
           required: [prepare, lock_wait, write]
-          description: Preparar (leer y tokenizar, fuera del bloqueo), esperar el bloqueo de escritura y escribir.
+          description: Prepare (read and tokenize, outside the lock), wait for the write lock and write.
           properties:
             prepare: {type: number}
             lock_wait: {type: number}
@@ -718,7 +718,7 @@ components:
         workers: {type: integer}
         tasks:
           type: object
-          description: Numero de tareas por estado
+          description: Number of tasks per state
           additionalProperties: {type: integer}
           example: {QUEUED: 0, INGESTING: 0, INGESTED: 0, INDEXING: 0, INDEXED: 399, SKIPPED: 1, FAILED: 0}
         replicas:

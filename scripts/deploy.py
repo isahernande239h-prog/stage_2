@@ -1,13 +1,13 @@
-"""Arranca y para todo el sistema en esta maquina: Ingestion, Indexing y Search (con N replicas cada uno)
-y el Control Module. Todos los procesos comparten la misma carpeta de datos.
+"""Starts and stops the whole system on this machine: Ingestion, Indexing and Search (with N replicas each)
+and the Control Module. All the processes share the same data folder.
 
     python scripts/deploy.py start --data data --ingestion 2 --indexing 1 --search 2 --workers 4
     python scripts/deploy.py status --data data
     python scripts/deploy.py stop --data data
 
-Puertos: control 7005 (el 7000 lo usa macOS); replicas de ingestion 7001, 7011, 7021...; indexing 7002, 7012...;
-search 7003, 7013... (se pueden mover con --base-port).
-Tambien se usa como modulo desde api-checks y los benchmarks de integracion.
+Ports: control 7005 (macOS uses 7000); ingestion replicas 7001, 7011, 7021...; indexing 7002, 7012...;
+search 7003, 7013... (they can be moved with --base-port).
+It is also used as a module by api-checks and the integration benchmarks.
 """
 import argparse
 import json
@@ -42,7 +42,7 @@ def wait_health(url, timeout=60):
                     return
         except OSError:
             time.sleep(0.2)
-    raise RuntimeError(f"{url} no responde a /health")
+    raise RuntimeError(f"{url} is not answering /health")
 
 
 class Deployment:
@@ -59,8 +59,8 @@ class Deployment:
         self.base_port = base_port
         self.autostart = autostart
         self.extra_env = extra_env or {}
-        self.only_search = only_search   # para medir la busqueda sobre un datamart ya hecho
-        self.processes = []   # (servicio, replica, url, Popen)
+        self.only_search = only_search   # to measure search on a datamart that is already built
+        self.processes = []   # (service, replica, url, Popen)
 
     def urls(self, service):
         if service == "control":
@@ -83,11 +83,11 @@ class Deployment:
     def start(self):
         for jar in JARS.values():
             if not jar.exists():
-                raise SystemExit(f"falta {jar}: compila antes con 'mvn install'")
+                raise SystemExit(f"missing {jar}: build it first with 'mvn install'")
         try:
             self._start_all()
         except Exception:
-            self.stop()   # no dejar procesos sueltos si algo no arranca
+            self.stop()   # don't leave stray processes behind if something fails to start
             raise
         self._save()
         return self
@@ -139,12 +139,12 @@ class Deployment:
 def stop_from_file(data):
     info_file = Path(data).resolve() / "run" / "processes.json"
     if not info_file.exists():
-        print("no hay nada arrancado en", data)
+        print("nothing is running in", data)
         return
     for p in json.loads(info_file.read_text()):
         try:
             os.kill(p["pid"], signal.SIGTERM)
-            print(f"parado {p['service']} #{p['replica']} (pid {p['pid']})")
+            print(f"stopped {p['service']} #{p['replica']} (pid {p['pid']})")
         except ProcessLookupError:
             pass
     info_file.unlink()
@@ -153,7 +153,7 @@ def stop_from_file(data):
 def status_from_file(data):
     info_file = Path(data).resolve() / "run" / "processes.json"
     if not info_file.exists():
-        print("no hay nada arrancado en", data)
+        print("nothing is running in", data)
         return
     for p in json.loads(info_file.read_text()):
         try:
@@ -168,13 +168,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("command", choices=("start", "stop", "status"))
     ap.add_argument("--data", default="data")
-    ap.add_argument("--ingestion", type=int, default=1, help="replicas de Ingestion")
-    ap.add_argument("--indexing", type=int, default=1, help="replicas de Indexing")
-    ap.add_argument("--search", type=int, default=1, help="replicas de Search")
-    ap.add_argument("--workers", type=int, default=4, help="hilos worker del Control Module")
-    ap.add_argument("--gutenberg", default="https://www.gutenberg.org", help="URL base (o un espejo local)")
-    ap.add_argument("--min-interval-ms", type=int, default=1000, help="pausa entre descargas por replica")
-    ap.add_argument("--http-threads", type=int, default=0, help="hilos de Jetty por proceso (0 = por defecto)")
+    ap.add_argument("--ingestion", type=int, default=1, help="Ingestion replicas")
+    ap.add_argument("--indexing", type=int, default=1, help="Indexing replicas")
+    ap.add_argument("--search", type=int, default=1, help="Search replicas")
+    ap.add_argument("--workers", type=int, default=4, help="worker threads of the Control Module")
+    ap.add_argument("--gutenberg", default="https://www.gutenberg.org", help="base URL (or a local mirror)")
+    ap.add_argument("--min-interval-ms", type=int, default=1000, help="pause between downloads, per replica")
+    ap.add_argument("--http-threads", type=int, default=0, help="Jetty threads per process (0 = default)")
     ap.add_argument("--heap", default="1g")
     ap.add_argument("--base-port", type=int, default=7000)
     args = ap.parse_args()
@@ -189,8 +189,8 @@ def main():
         dep.start()
         for service, replica, url, proc in dep.processes:
             print(f"{service:<10} #{replica}  {url}  pid {proc.pid}")
-        print("logs en", dep.data / "logs")
-        sys.exit(0)  # los procesos siguen; se paran con 'stop'
+        print("logs in", dep.data / "logs")
+        sys.exit(0)  # the processes keep running; stop them with 'stop'
 
 
 if __name__ == "__main__":

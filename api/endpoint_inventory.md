@@ -1,76 +1,76 @@
-# Inventario de endpoints
+# Endpoint inventory
 
-Especificación completa: [openapi.yaml](openapi.yaml) (OpenAPI 3.0.3, versión 1.0.0).
-Puertos por defecto (una réplica de cada): Ingestion 7001, Indexing 7002, Search 7003, Control 7005.
-Las réplicas extra usan +10 (7011, 7021...).
+Full specification: [openapi.yaml](openapi.yaml) (OpenAPI 3.0.3, version 1.0.0).
+Default ports (one replica of each): Ingestion 7001, Indexing 7002, Search 7003, Control 7005.
+Extra replicas use +10 (7011, 7021...).
 
-## 1. API para el front-end
+## 1. API for the front-end
 
-Proveedor: **Search Service**. Consumidor: el front-end (navegador) o cualquier cliente HTTP.
-Tiene CORS activado para los orígenes de `CORS_ORIGINS` (por defecto `*`), porque un front-end en el
-navegador se serviría desde otro origen.
+Provider: **Search Service**. Consumer: the front-end (browser) or any HTTP client.
+CORS is enabled for the origins in `CORS_ORIGINS` (by default `*`), because a front-end in the
+browser would be served from another origin.
 
-| Método | Ruta | Para qué | Respuestas |
+| Method | Path | What for | Responses |
 |---|---|---|---|
-| GET | `/search?q&author&language&year&offset&limit` | buscar por palabras con filtros combinables y paginación | 200, 400 |
-| GET | `/search/filters` | idiomas disponibles (con nº de libros) y rango de años, para los desplegables | 200 |
-| GET | `/books/{book_id}` | ficha de un libro | 200, 400, 404 |
+| GET | `/search?q&author&language&year&offset&limit` | search by words with filters that can be combined, and pagination | 200, 400 |
+| GET | `/search/filters` | available languages (with number of books) and year range, for the dropdowns | 200 |
+| GET | `/books/{book_id}` | details of a book | 200, 400, 404 |
 
-Casos de uso del front-end: buscar, refinar con filtros, pasar de página, rellenar los desplegables
-de filtros y abrir la ficha de un libro. El front-end no necesita saber nada del datalake, de los
-ficheros ni de la coordinación.
+Front-end use cases: search, refine with filters, change page, fill the filter dropdowns and open
+the details of a book. The front-end doesn't need to know anything about the datalake, the files
+or the coordination.
 
-Reglas de `/search` (detalle en la especificación):
+Rules for `/search` (details in the specification):
 
-| Parámetro | Obligatorio | Por defecto | Validación | Significado |
+| Parameter | Required | Default | Validation | Meaning |
 |---|---|---|---|---|
-| `q` | sí | | 1 a 500 caracteres | todas las palabras deben aparecer (AND) |
-| `author` | no | | 1 a 200 caracteres | subcadena, sin distinguir mayúsculas |
-| `language` | no | | 2 o 3 letras | código ISO 639 exacto |
-| `year` | no | | 4 cifras | año de publicación original exacto |
-| `offset` | no | 0 | 0 a 10000 | |
-| `limit` | no | 20 | 1 a 100 | |
+| `q` | yes | | 1 to 500 characters | all the words must appear (AND) |
+| `author` | no | | 1 to 200 characters | substring, case-insensitive |
+| `language` | no | | 2 or 3 letters | exact ISO 639 code |
+| `year` | no | | 4 digits | exact original publication year |
+| `offset` | no | 0 | 0 to 10000 | |
+| `limit` | no | 20 | 1 to 100 | |
 
-## 2. APIs internas
+## 2. Internal APIs
 
-Consumidor: **Control Module** (el orquestador). Los servicios no se llaman entre sí.
+Consumer: **Control Module** (the orchestrator). The services don't call each other.
 
-| Proveedor | Método y ruta | Paso del workflow | ¿Completa o aceptada? | Repetir / concurrencia |
+| Provider | Method and path | Workflow step | Completed or accepted? | Repeats / concurrency |
 |---|---|---|---|---|
-| Ingestion | `POST /ingest/{book_id}` | 2. descargar y guardar | completa (200 = ficheros y registro escritos) | repetir -> `already_available`; si otro lo está descargando -> 409 `in_progress` |
-| Ingestion | `GET /ingest/status/{book_id}` | 3. confirmar que está disponible | lectura | |
-| Indexing | `POST /index/update/{book_id}` | 4. indexar y publicar | completa (200 = transacción confirmada y visible) | repetir reescribe las mismas filas; si no está ingerido -> 409 |
-| Search | `GET /books/{book_id}` | 5. comprobar que la búsqueda ya lo ve | lectura | |
+| Ingestion | `POST /ingest/{book_id}` | 2. download and save | completed (200 = files and registry written) | repeat -> `already_available`; if someone else is downloading it -> 409 `in_progress` |
+| Ingestion | `GET /ingest/status/{book_id}` | 3. confirm that it is available | read | |
+| Indexing | `POST /index/update/{book_id}` | 4. index and publish | completed (200 = transaction committed and visible) | repeating rewrites the same rows; if not ingested -> 409 |
+| Search | `GET /books/{book_id}` | 5. check that search already sees it | read | |
 
-Timeouts y fallos (los aplica el Control Module):
+Timeouts and failures (applied by the Control Module):
 
-- 120 s para ingesta e indexación, 10 s para la comprobación en Search, 2 s para conectar.
-- Error temporal (timeout, 5xx, 503 `datamart_busy`, conexión rechazada en todas las réplicas): se
-  reintenta con espera exponencial (1, 2, 4... s, máximo 30 s) hasta 5 intentos; después la tarea
-  queda en `FAILED`.
-- Error permanente (404 `book_not_found`, 422 `unsupported_format`): la tarea queda en `SKIPPED`.
-- Conexión rechazada en una réplica: se prueba la siguiente (round-robin con fail-over).
-- Un timeout no dice si la operación terminó en el servidor. Por eso todas las operaciones que
-  cambian estado son idempotentes y repetirlas es seguro.
+- 120 s for ingestion and indexing, 10 s for the check in Search, 2 s to connect.
+- Temporary error (timeout, 5xx, 503 `datamart_busy`, connection refused on all replicas): it is
+  retried with exponential backoff (1, 2, 4... s, max 30 s) up to 5 attempts; after that the task
+  ends up in `FAILED`.
+- Permanent error (404 `book_not_found`, 422 `unsupported_format`): the task ends up in `SKIPPED`.
+- Connection refused on one replica: the next one is tried (round-robin with fail-over).
+- A timeout doesn't tell whether the operation finished on the server. That's why all the operations
+  that change state are idempotent and repeating them is safe.
 
-## 3. Administración y operación
+## 3. Administration and operation
 
-| Proveedor | Método y ruta | Consumidor | Para qué |
+| Provider | Method and path | Consumer | What for |
 |---|---|---|---|
-| Control | `POST /control/books` | operador / scripts | encolar libros (202, idempotente) |
-| Control | `GET /control/status` | operador / benchmarks | tareas por estado, réplicas configuradas |
-| Control | `GET /control/tasks/{book_id}` | operador | estado, intentos, último error y tiempos de un libro |
-| Control | `POST /control/start`, `POST /control/stop` | operador | arrancar / parar los workers |
-| Indexing | `POST /index/rebuild` | operador | reconstruir todo (202, asíncrona) |
-| Indexing | `GET /index/rebuild/status` | operador | progreso de la reconstrucción |
-| Indexing | `GET /index/status` | operador / benchmarks | libros indexados, versión, tamaño |
-| Ingestion | `GET /ingest/list` | operador / api-checks | libros ingeridos |
-| Search | `GET /status` | operador / benchmarks | versión del índice que está leyendo |
-| todos | `GET /health` | `scripts/deploy.py`, api-checks | el proceso está vivo |
+| Control | `POST /control/books` | operator / scripts | queue books (202, idempotent) |
+| Control | `GET /control/status` | operator / benchmarks | tasks per state, configured replicas |
+| Control | `GET /control/tasks/{book_id}` | operator | state, attempts, last error and timings of a book |
+| Control | `POST /control/start`, `POST /control/stop` | operator | start / stop the workers |
+| Indexing | `POST /index/rebuild` | operator | rebuild everything (202, asynchronous) |
+| Indexing | `GET /index/rebuild/status` | operator | progress of the rebuild |
+| Indexing | `GET /index/status` | operator / benchmarks | indexed books, version, size |
+| Ingestion | `GET /ingest/list` | operator / api-checks | ingested books |
+| Search | `GET /status` | operator / benchmarks | index version it is reading |
+| all | `GET /health` | `scripts/deploy.py`, api-checks | the process is alive |
 
-## 4. Interacciones que no son HTTP
+## 4. Interactions that are not HTTP
 
-Parte de la coordinación pasa por ficheros y bases de datos compartidos en la carpeta de datos.
-Están descritas en [coordination_contracts.md](coordination_contracts.md): registro de ingestas,
-lock por libro, datamart SQLite (publicación por transacción), lock de reconstrucción y cola de
-tareas del orquestador.
+Part of the coordination goes through shared files and databases in the data folder.
+They are described in [coordination_contracts.md](coordination_contracts.md): ingestion registry,
+per-book lock, SQLite datamart (publication by transaction), rebuild lock and the orchestrator's
+task queue.

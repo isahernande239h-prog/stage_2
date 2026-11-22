@@ -1,62 +1,62 @@
-# Ejemplos para lanzar a mano (REST Client de VS Code / IntelliJ, o copiando la URL en curl).
-# Antes: python scripts/deploy.py start --data data   (puertos por defecto)
+# Examples to run by hand (REST Client in VS Code / IntelliJ, or copying the URL into curl).
+# First: python scripts/deploy.py start --data data   (default ports)
 
-### Busqueda simple
+### Simple search
 GET http://127.0.0.1:7003/search?q=adventure
 
-### Varias palabras (AND) con paginacion
+### Several words (AND) with pagination
 GET http://127.0.0.1:7003/search?q=king%20england&offset=0&limit=5
 
-### Filtros combinados
+### Combined filters
 GET http://127.0.0.1:7003/search?q=love&author=austen&language=en
 
-### Filtro por ano de publicacion original
+### Filter by original publication year
 GET http://127.0.0.1:7003/search?q=pride&year=1813
 
-### Sin resultados (200 con lista vacia)
+### No results (200 with an empty list)
 GET http://127.0.0.1:7003/search?q=dinosaurxyz
 
-### Parametro invalido (400)
+### Invalid parameter (400)
 GET http://127.0.0.1:7003/search?q=king&limit=500
 
-### Valores de los filtros
+### Filter values
 GET http://127.0.0.1:7003/search/filters
 
-### Ficha de un libro
+### Details of a book
 GET http://127.0.0.1:7003/books/1342
 
-### --- internas (las usa el Control Module) ---
+### --- internal (used by the Control Module) ---
 
-### Ingesta de un libro
+### Ingest a book
 POST http://127.0.0.1:7001/ingest/1342
 
-### Estado de la ingesta
+### Ingestion status
 GET http://127.0.0.1:7001/ingest/status/1342
 
-### Libros ingeridos
+### Ingested books
 GET http://127.0.0.1:7001/ingest/list
 
-### Indexar un libro ya ingerido
+### Index a book that is already ingested
 POST http://127.0.0.1:7002/index/update/1342
 
-### Estado del indice
+### Index status
 GET http://127.0.0.1:7002/index/status
 
-### --- administracion ---
+### --- administration ---
 
-### Encolar libros en el orquestador
+### Queue books in the orchestrator
 POST http://127.0.0.1:7005/control/books
 Content-Type: application/json
 
 {"book_ids": [1342, 11, 84, 2701]}
 
-### Estado del orquestador
+### Orchestrator status
 GET http://127.0.0.1:7005/control/status
 
-### Tarea de un libro
+### Task of a book
 GET http://127.0.0.1:7005/control/tasks/1342
 
-### Reconstruir el indice (asincrono) y seguirlo
+### Rebuild the index (asynchronous) and follow it
 POST http://127.0.0.1:7002/index/rebuild
 
 ###

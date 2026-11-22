@@ -1,10 +1,7 @@
-# scripts de python (api-checks, benchmarks de integracion, informe)
+# python scripts (api-checks and integration benchmarks)
 pyyaml>=6.0
 openapi-schema-validator>=0.6
 openapi-spec-validator>=0.7
 psutil>=5.9
 numpy>=1.26
 matplotlib>=3.8
-# para generar el informe
-markdown>=3.5
-websocket-client>=1.7
