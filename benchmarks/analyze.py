@@ -1,9 +1,9 @@
-"""Tablas y graficas de los benchmarks de la fase 2.
+"""Tables and charts for the stage 2 benchmarks.
 
     python benchmarks/analyze.py
 
-Lee benchmarks/results/{jmh_results,pipeline,search_load}.csv y escribe benchmarks/results/tables.md
-y las figuras en benchmarks/results/figures/.
+Reads benchmarks/results/{jmh_results,pipeline,search_load}.csv and writes benchmarks/results/tables.md
+and the figures in benchmarks/results/figures/.
 """
 import csv
 import statistics
@@ -79,8 +79,8 @@ def jmh_section(out):
     rows = load("jmh_results")
     if not rows:
         return
-    out.append("### Microbenchmarks JMH (tiempo medio por operacion)\n")
-    out.append(table(["benchmark", "hilos", "ms/op", "error IC 99,9 %", "throughput relativo a 1 hilo"],
+    out.append("### JMH microbenchmarks (average time per operation)\n")
+    out.append(table(["benchmark", "threads", "ms/op", "error (99.9% CI)", "throughput relative to 1 thread"],
                      [[r["benchmark"], r["threads"], f"{r['score']:.4f}", f"{r['error_999']:.4f}"
                        if isinstance(r["error_999"], float) else "-", relative(rows, r)] for r in rows]))
 
@@ -94,8 +94,8 @@ def jmh_section(out):
         pts = sorted((r["threads"], float(relative(rows, r))) for r in rows if r["benchmark"] == b)
         if pts:
             ax.plot([p[0] for p in pts], [p[1] for p in pts], marker=MARKERS[i], color=COLORS[i], label=b.split(".")[1])
-    ax.set_xlabel("hilos")
-    ax.set_ylabel("throughput / throughput con 1 hilo")
+    ax.set_xlabel("threads")
+    ax.set_ylabel("throughput / throughput with 1 thread")
     ax.set_xticks(threads)
     ax.legend(fontsize=8, loc="upper left")
     save(fig, "jmh_scaling")
@@ -105,7 +105,7 @@ def relative(rows, r):
     base = [x for x in rows if x["benchmark"] == r["benchmark"] and x["threads"] == 1]
     if not base:
         return "-"
-    # avgt: cada hilo tarda score ms por operacion -> throughput = hilos / score
+    # avgt: each thread takes score ms per operation -> throughput = threads / score
     return f"{(r['threads'] / r['score']) / (1 / base[0]['score']):.2f}"
 
 
@@ -123,19 +123,19 @@ def pipeline_section(out):
         groups[(r["factor"], r["workers"], r["ingestion_replicas"], r["indexing_replicas"])].append(r)
 
     digests = {r.get("datamart_digest") for r in rows}
-    out.append("\n### Pipeline completo (400 libros, tiempos medios por libro)\n")
-    out.append(f"Contenido final del datamart en las {len(rows)} ejecuciones: "
-               + ("identico" if len(digests) == 1 and None not in digests else f"{len(digests)} resumenes distintos")
+    out.append("\n### Full pipeline (400 books, mean times per book)\n")
+    out.append(f"Final datamart content across the {len(rows)} runs: "
+               + ("identical" if len(digests) == 1 and None not in digests else f"{len(digests)} different digests")
                + f" ({', '.join(sorted(str(d) for d in digests))}).\n")
-    out.append(table(["factor", "W", "rep. ingesta", "rep. indexacion", "libros/s", "ingesta (ms)", "espera cola (ms)",
-                      "indexacion (ms)", "· preparar", "· espera lock", "· escribir", "verificar (ms)",
-                      "orquestador (ms)"],
+    out.append(table(["factor", "W", "ingestion rep.", "indexing rep.", "books/s", "ingestion (ms)", "queue wait (ms)",
+                      "indexing (ms)", "· prepare", "· lock wait", "· write", "verify (ms)",
+                      "orchestrator (ms)"],
                      [[*k, ms(g, "books_per_s", 2), ms(g, "ingest_ms"), ms(g, "queue_wait_ms"), ms(g, "index_ms"),
                        ms(g, "prepare_ms"), ms(g, "lock_wait_ms"), ms(g, "write_ms"), ms(g, "verify_ms", 2),
                        ms(g, "orchestrator_ms", 2)] for k in configs for g in [groups[k]]]))
-    out.append("\n### Recursos durante el pipeline (CPU media, 100 % = un nucleo; memoria residente maxima)\n")
-    out.append(table(["factor", "W", "ing", "idx", "CPU host (%)", "CPU ingestion", "CPU indexing", "CPU search",
-                      "CPU control", "RSS ingestion (MB)", "RSS indexing (MB)", "RSS search (MB)", "RSS control (MB)"],
+    out.append("\n### Resources during the pipeline (mean CPU, 100% = one core; peak resident memory)\n")
+    out.append(table(["factor", "W", "ing", "idx", "host CPU (%)", "ingestion CPU", "indexing CPU", "search CPU",
+                      "control CPU", "ingestion RSS (MB)", "indexing RSS (MB)", "search RSS (MB)", "control RSS (MB)"],
                      [[*k, ms(g, "cpu_host_pct"), ms(g, "cpu_ingestion_pct", 0), ms(g, "cpu_indexing_pct", 0),
                        ms(g, "cpu_search_pct", 0), ms(g, "cpu_control_pct", 0), ms(g, "rss_ingestion_mb", 0),
                        ms(g, "rss_indexing_mb", 0), ms(g, "rss_search_mb", 0), ms(g, "rss_control_mb", 0)]
@@ -150,17 +150,17 @@ def pipeline_section(out):
     a1.set_xscale("log", base=2)
     a1.set_xticks(xs)
     a1.set_xticklabels(xs)
-    a1.set_xlabel("workers del orquestador (W)")
-    a1.set_ylabel("libros indexados por segundo")
+    a1.set_xlabel("orchestrator workers (W)")
+    a1.set_ylabel("books indexed per second")
     a1.set_ylim(bottom=0)
     bottom = [0.0] * len(workers)
-    for i, (key, label) in enumerate([("prepare_ms", "preparar"), ("lock_wait_ms", "esperar el lock"),
-                                      ("write_ms", "escribir")]):
+    for i, (key, label) in enumerate([("prepare_ms", "prepare"), ("lock_wait_ms", "wait for the lock"),
+                                      ("write_ms", "write")]):
         ys = [mean(groups[k], key) for k in workers]
         a2.bar([str(x) for x in xs], ys, bottom=bottom, color=COLORS[i], label=label, edgecolor="white", linewidth=1)
         bottom = [b + y for b, y in zip(bottom, ys)]
-    a2.set_xlabel("workers del orquestador (W)")
-    a2.set_ylabel("ms por libro en POST /index/update")
+    a2.set_xlabel("orchestrator workers (W)")
+    a2.set_ylabel("ms per book in POST /index/update")
     a2.legend(loc="upper left")
     save(fig, "pipeline_workers")
 
@@ -170,7 +170,7 @@ def pipeline_section(out):
     ax.bar(labels, [mean(groups[k], "books_per_s") for k in reps], color=COLORS[0], width=0.6,
            yerr=[statistics.stdev([r["books_per_s"] for r in groups[k]]) if len(groups[k]) > 1 else 0 for k in reps],
            error_kw={"elinewidth": 0.8, "capsize": 2, "ecolor": INK2})
-    ax.set_ylabel("libros/s (W = 8)")
+    ax.set_ylabel("books/s (W = 8)")
     ax.tick_params(axis="x", labelsize=8)
     save(fig, "pipeline_replicas")
 
@@ -189,7 +189,7 @@ def search_section(out):
         groups[(r["factor"], r["replicas"], str(r["http_threads"]), r["concurrency"])].append(r)
     conc = sorted({r["concurrency"] for r in rows})
 
-    out.append("\n### Busqueda bajo carga (GET /search, datamart de 400 libros)\n")
+    out.append("\n### Search under load (GET /search, 400-book datamart)\n")
     trows = []
     for k in configs:
         for c in conc:
@@ -198,36 +198,36 @@ def search_section(out):
                 trows.append([k[1], k[2], c, ms(g, "throughput_rps", 0), ms(g, "p50_ms", 2), ms(g, "p95_ms", 2),
                               ms(g, "p99_ms", 2), ms(g, "cpu_search_pct", 0), ms(g, "cpu_client_pct", 0),
                               ms(g, "cpu_host_pct", 0), ms(g, "rss_search_mb", 0), int(sum(r["errors"] for r in g))])
-    out.append(table(["replicas", "hilos Jetty", "clientes", "peticiones/s", "p50 (ms)", "p95 (ms)", "p99 (ms)",
-                      "CPU search (% nucleo)", "CPU cliente (% nucleo)", "CPU host (%)", "RSS search (MB)", "errores"],
+    out.append(table(["replicas", "Jetty threads", "clients", "requests/s", "p50 (ms)", "p95 (ms)", "p99 (ms)",
+                      "search CPU (% of a core)", "client CPU (% of a core)", "host CPU (%)", "search RSS (MB)", "errors"],
                      trows))
 
-    names = {k: (f"{k[1]} replica" + ("s" if k[1] > 1 else "") + (f", Jetty {k[2]} hilos" if k[2] != "8-250" else ""))
+    names = {k: (f"{k[1]} replica" + ("s" if k[1] > 1 else "") + (f", Jetty {k[2]} threads" if k[2] != "8-250" else ""))
              for k in configs}
     fig, axes = plt.subplots(1, 3, figsize=(9.0, 2.8))
     for i, k in enumerate(configs):
         for ax, key in zip(axes, ["throughput_rps", "p95_ms", "cpu_search_pct"]):
             ax.plot(conc, [mean(groups[(*k, c)], key) for c in conc], marker=MARKERS[i], color=COLORS[i],
                     label=names[k])
-    for ax, label in zip(axes, ["peticiones/s", "latencia p95 (ms)", "CPU de Search (% de un nucleo)"]):
+    for ax, label in zip(axes, ["requests/s", "p95 latency (ms)", "Search CPU (% of one core)"]):
         ax.set_xscale("log", base=2)
         ax.set_xticks(conc)
         ax.set_xticklabels(conc)
-        ax.set_xlabel("clientes concurrentes")
+        ax.set_xlabel("concurrent clients")
         ax.set_ylabel(label)
-    # leyenda encima de la figura: dentro de un eje, tight_layout descoloca los paneles
+    # legend above the figure: inside one of the axes, tight_layout messes up the panels
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, ncol=4, loc="lower center", bbox_to_anchor=(0.5, 1.0), fontsize=8)
     save(fig, "search_load")
 
 
 def main():
-    out = ["# Resultados de los benchmarks de la fase 2 (generado por benchmarks/analyze.py)\n"]
+    out = ["# Stage 2 benchmark results (generated by benchmarks/analyze.py)\n"]
     jmh_section(out)
     pipeline_section(out)
     search_section(out)
     (RES / "tables.md").write_text("\n".join(out) + "\n")
-    print("tablas ->", RES / "tables.md")
+    print("tables ->", RES / "tables.md")
 
 
 if __name__ == "__main__":

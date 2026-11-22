@@ -1,14 +1,14 @@
-"""Lanza los microbenchmarks JMH y junta los resultados en benchmarks/results/jmh_results.csv.
+"""Runs the JMH microbenchmarks and puts the results together in benchmarks/results/jmh_results.csv.
 
-Los benchmarks estan en src/test/java/.../benchmark de indexing-service y search-service (no van en
-los jar de los servicios). Cada uno se lanza con 1 hilo y, los que en los servicios se ejecutan a la
-vez, tambien con 2, 4 y 8. El heap esta fijado en los @Fork (-Xms2g -Xmx2g).
+The benchmarks are in src/test/java/.../benchmark of indexing-service and search-service (they don't go
+into the service jars). Each one runs with 1 thread and, the ones that run concurrently inside the
+services, also with 2, 4 and 8. The heap is fixed in the @Fork annotations (-Xms2g -Xmx2g).
 
-    mvn install                                  # compila tambien las clases de test
+    mvn install                                  # also compiles the test classes
     python benchmarks/jmh/run_jmh.py --data ~/bd_work/s2_bench/datamart400
 
---data es una carpeta con datamarts/datamart.db (el datamart de 400 libros que deja el benchmark de
-integracion). Con --quick se hacen menos iteraciones, solo para probar que todo funciona.
+--data is a folder with datamarts/datamart.db (the 400-book datamart left behind by the integration
+benchmark). With --quick it does fewer iterations, just to check that everything works.
 """
 import argparse
 import csv
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "benchmarks" / "results"
 BOOK = ROOT / "sample_data" / "raw" / "pg64344.txt"
 
-# (modulo, benchmark, hilos)
+# (module, benchmark, threads)
 PLAN = [
     ("indexing-service", "TextProcessingBenchmark.splitHeaderBody", [1]),
     ("indexing-service", "TextProcessingBenchmark.extractMetadata", [1]),
@@ -56,7 +56,7 @@ def main():
     args = ap.parse_args()
     data = args.data.expanduser().resolve()
     if not (data / "datamarts" / "datamart.db").exists():
-        sys.exit(f"no encuentro {data}/datamarts/datamart.db")
+        sys.exit(f"can't find {data}/datamarts/datamart.db")
 
     raw = OUT / "jmh_raw"
     raw.mkdir(parents=True, exist_ok=True)
@@ -67,8 +67,8 @@ def main():
     for module, bench, threads in PLAN:
         for t in threads:
             out = raw / f"{bench}_t{t}.csv"
-            print(f"== {bench} con {t} hilo(s)", flush=True)
-            # locale en ingles para que el CSV use punto decimal
+            print(f"== {bench} with {t} thread(s)", flush=True)
+            # English locale so the CSV uses a dot as the decimal separator
             subprocess.run(["java", "-Duser.language=en", "-Duser.country=US", "-cp", cps[module],
                             "org.openjdk.jmh.Main", f"{bench}$", "-t", str(t), "-rf", "csv", "-rff", str(out),
                             *params(bench, data), *quick], check=True, cwd=ROOT / module)
@@ -82,7 +82,7 @@ def main():
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    print(f"{len(rows)} filas -> {OUT / 'jmh_results.csv'}")
+    print(f"{len(rows)} rows -> {OUT / 'jmh_results.csv'}")
 
 
 if __name__ == "__main__":

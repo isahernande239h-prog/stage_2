@@ -1,18 +1,18 @@
-"""Benchmarks de integracion: el sistema completo en esta maquina.
+"""Integration benchmarks: the whole system running on this machine.
 
     python benchmarks/integration/run_integration.py env
     python benchmarks/integration/run_integration.py pipeline --reps 3
     python benchmarks/integration/run_integration.py search --reps 3
 
-pipeline: ingesta + indexacion + verificacion de los 400 libros de corpus_ids.txt, servidos por un
-espejo HTTP local (sin pausa entre descargas), cambiando un factor cada vez: hilos worker del
-orquestador, replicas de Ingestion y replicas de Indexing. Mide libros/s, el desglose de tiempos por
-libro (sale de control.db) y la CPU y memoria de cada proceso.
+pipeline: ingestion + indexing + verification of the 400 books in corpus_ids.txt, served by a local
+HTTP mirror (no pause between downloads), changing one factor at a time: worker threads of the
+orchestrator, Ingestion replicas and Indexing replicas. It measures books/s, the time breakdown per
+book (taken from control.db) and the CPU and memory of each process.
 
-search: carga de GET /search sobre el datamart de 400 libros que deja la campana pipeline, variando
-los clientes concurrentes, las replicas de Search y el tamano del pool de Jetty.
+search: load on GET /search over the 400-book datamart left behind by the pipeline campaign, changing
+the number of concurrent clients, the Search replicas and the size of the Jetty pool.
 
-Resultados en benchmarks/results/*.csv. Al relanzar se saltan las ejecuciones que ya estan hechas.
+Results go to benchmarks/results/*.csv. If you run it again, the runs that are already done are skipped.
 """
 import argparse
 import csv
@@ -41,11 +41,11 @@ LOAD_TESTER = ROOT / "load-tester" / "target" / "load-tester.jar"
 MIRROR_PORT = 8770
 BASE_PORT = 7200
 
-# (factor que se cambia, workers, replicas de ingestion, replicas de indexing)
+# (factor that changes, workers, ingestion replicas, indexing replicas)
 PIPELINE = [("workers", 1, 1, 1), ("workers", 2, 1, 1), ("workers", 4, 1, 1), ("workers", 8, 1, 1),
             ("workers", 16, 1, 1), ("ingestion_replicas", 8, 2, 1), ("ingestion_replicas", 8, 4, 1),
             ("indexing_replicas", 8, 1, 2), ("indexing_replicas", 8, 1, 4)]
-# (factor, replicas de search, hilos de jetty; 0 = por defecto de Javalin, 8..250)
+# (factor, search replicas, jetty threads; 0 = Javalin default, 8..250)
 SEARCH = [("concurrency", 1, 0), ("replicas", 2, 0), ("replicas", 4, 0), ("jetty_threads", 1, 8)]
 CONCURRENCY = [1, 2, 4, 8, 16, 32, 64]
 
@@ -62,7 +62,7 @@ def http(method, url, body=None):
 
 
 class Sampler(threading.Thread):
-    """Cada 0,5 s: % de CPU (100 = un nucleo) y memoria residente de cada proceso, y CPU del host."""
+    """Every 0.5 s: CPU % (100 = one core) and resident memory of each process, plus the host CPU."""
 
     def __init__(self, groups):
         super().__init__(daemon=True)
@@ -143,7 +143,7 @@ def task_times(data):
 
 
 def save_datamart(data, dest):
-    """Copia el datamart final (con el WAL ya volcado) para el benchmark de busqueda y JMH."""
+    """Copies the final datamart (with the WAL already checkpointed) for the search benchmark and JMH."""
     con = sqlite3.connect(str(data / "datamarts" / "datamart.db"))
     con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     con.close()
@@ -152,7 +152,7 @@ def save_datamart(data, dest):
 
 
 def datamart_digest(data):
-    """Resumen del contenido final del datamart: tiene que salir igual en todas las configuraciones."""
+    """Digest of the final datamart content: it has to be the same in every configuration."""
     con = sqlite3.connect(str(data / "datamarts" / "datamart.db"))
     h = hashlib.sha256()
     postings = 0
@@ -201,14 +201,14 @@ def campaign_pipeline(opts):
                        "books_per_s": round(tasks["INDEXED"] / elapsed, 3), **task_times(data), **resources,
                        **datamart_digest(data)}
                 results.add(row)
-                log(f"pipeline {run_id}: {row['books_per_s']} libros/s, lock_wait {row['lock_wait_ms']} ms")
+                log(f"pipeline {run_id}: {row['books_per_s']} books/s, lock_wait {row['lock_wait_ms']} ms")
                 if not (opts.work / "datamart400" / "datamarts" / "datamart.db").exists() and tasks["INDEXED"] == len(IDS):
                     save_datamart(data, opts.work / "datamart400")
     finally:
         server.shutdown()
 
 
-# ------------------------------------------------------------------ busqueda
+# ------------------------------------------------------------------ search
 
 def load(urls, concurrency, duration, warmup):
     proc = subprocess.Popen(["java", "-Xms256m", "-Xmx1g", "-jar", str(LOAD_TESTER), "--urls", ",".join(urls),
@@ -220,7 +220,7 @@ def load(urls, concurrency, duration, warmup):
 def campaign_search(opts):
     source = opts.work / "datamart400"
     if not (source / "datamarts" / "datamart.db").exists():
-        sys.exit("falta el datamart de 400 libros: lanza antes la campana pipeline")
+        sys.exit("the 400-book datamart is missing: run the pipeline campaign first")
     results = Csv("search_load")
     for factor, replicas, threads in SEARCH:
         pending = [(rep, c) for rep in range(opts.reps) for c in CONCURRENCY
@@ -234,7 +234,7 @@ def campaign_search(opts):
         dep.start()
         urls = dep.urls("search")
         try:
-            load(urls, 8, 5, 0).communicate()   # calentar la JVM de las replicas
+            load(urls, 8, 5, 0).communicate()   # warm up the replicas' JVMs
             for rep, c in pending:
                 proc = load(urls, c, opts.duration, opts.warmup)
                 sampler = Sampler({"search": [p.pid for s, _, _, p in dep.processes], "client": [proc.pid]})
@@ -263,7 +263,7 @@ def campaign_env(opts):
         "cores_logical": psutil.cpu_count(),
         "ram_gb": round(psutil.virtual_memory().total / 2 ** 30, 1),
         "os": platform.platform(),
-        "disk": "SSD interno (APFS)",
+        "disk": "internal SSD (APFS)",
         "java": first_line(["java", "-version"]),
         "service_jvm": "-Xms256m -Xmx1g",
         "jmh_jvm": "-Xms2g -Xmx2g",
@@ -279,8 +279,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("campaign", choices=("env", "pipeline", "search"))
     ap.add_argument("--reps", type=int, default=3)
-    ap.add_argument("--duration", type=float, default=10, help="segundos de medida por punto (search)")
-    ap.add_argument("--warmup", type=float, default=3, help="segundos de calentamiento por punto (search)")
+    ap.add_argument("--duration", type=float, default=10, help="seconds measured per point (search)")
+    ap.add_argument("--warmup", type=float, default=3, help="seconds of warm-up per point (search)")
     ap.add_argument("--cache", type=Path, default=Path.home() / "bd_work" / "raw_cache")
     ap.add_argument("--work", type=Path, default=Path.home() / "bd_work" / "s2_bench")
     opts = ap.parse_args()
