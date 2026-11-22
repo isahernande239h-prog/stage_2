@@ -12,9 +12,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Workers del orquestador. Para cada libro: ingesta -> comprobar que esta disponible -> indexacion
- * -> comprobar que la busqueda ya lo ve. El estado de cada paso queda en la cola (TaskQueue), asi que
- * si el proceso se para, al volver a arrancar continua donde estaba.
+ * Orchestrator workers. For each book: ingest -> check that it is available -> index
+ * -> check that search can already see it. The state of each step is kept in the queue (TaskQueue), so
+ * if the process stops, it carries on where it left off when it starts again.
  */
 public class Orchestrator {
     private static final Logger log = LoggerFactory.getLogger(Orchestrator.class);
@@ -46,10 +46,10 @@ public class Orchestrator {
             t.start();
             threads.add(t);
         }
-        log.info("orquestador arrancado con {} workers", workers);
+        log.info("orchestrator started with {} workers", workers);
     }
 
-    /** Los workers terminan el paso que estan haciendo y se paran. */
+    /** The workers finish the step they are on and then stop. */
     public synchronized void stop() throws InterruptedException {
         running = false;
         for (Thread t : threads) t.join();
@@ -79,7 +79,7 @@ public class Orchestrator {
             } catch (InterruptedException e) {
                 return;
             } catch (Exception e) {
-                log.error("error en el worker", e);
+                log.error("error in worker", e);
             }
         }
     }
@@ -90,7 +90,7 @@ public class Orchestrator {
         try {
             ServiceClient.Response r = ingestion.post("/ingest/" + id);
             if (r.status() == 200) {
-                // espera a que el servicio confirme que el libro esta completo y registrado
+                // wait for the service to confirm that the book is complete and registered
                 ServiceClient.Response st = ingestion.get("/ingest/status/" + id);
                 if (st.status() == 200 && "available".equals(st.body().get("status").getAsString())) {
                     queue.ingested(id, (System.nanoTime() - start) / 1e6, claimMs);
@@ -100,7 +100,7 @@ public class Orchestrator {
             } else if (r.status() == 404 || r.status() == 422 || r.status() == 400) {
                 queue.skip(id, ServiceClient.errorCode(r));
             } else if (r.status() == 409) {
-                // otra peticion lo esta descargando: se vuelve a mirar en un momento, sin gastar intento
+                // another request is downloading it: check again in a moment, without using up an attempt
                 queue.retry(task, "QUEUED", "in_progress", maxAttempts, false);
             } else {
                 queue.retry(task, "QUEUED", "HTTP " + r.status() + " " + ServiceClient.errorCode(r), maxAttempts, true);
@@ -136,7 +136,7 @@ public class Orchestrator {
                 times.put("orchestrator", claimMs);
                 queue.indexed(id, times);
             } else if (r.status() == 409) {
-                // el libro no cumple el contrato de disponibilidad: hay que volver a ingerirlo
+                // the book doesn't meet the availability contract: it has to be ingested again
                 queue.retry(task, "QUEUED", "not_ingested", maxAttempts, true);
             } else if (r.status() == 400 || r.status() == 404) {
                 queue.skip(id, ServiceClient.errorCode(r));

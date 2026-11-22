@@ -22,14 +22,14 @@ public class App {
         SearchIndex index = new SearchIndex(new Datamart(dataDir));
 
         Javalin app = Server.create("search-service", config, config.getList("cors.origins", "*"));
-        // API para el front-end
+        // API for the front-end
         app.get("/search", ctx -> ctx.json(index.search(SearchParams.from(ctx))));
         app.get("/search/filters", ctx -> ctx.json(index.filters()));
         app.get("/books/{book_id}", ctx -> ctx.json(index.book(Server.bookId(ctx.pathParam("book_id")))));
-        // operacional
+        // operational
         app.get("/status", ctx -> ctx.json(index.status()));
         app.start(port);
-        log.info("search-service en el puerto {} (datos en {})", app.port(), dataDir.toAbsolutePath());
+        log.info("search-service on port {} (data in {})", app.port(), dataDir.toAbsolutePath());
         return app;
     }
 }

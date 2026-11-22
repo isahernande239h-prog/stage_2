@@ -76,7 +76,7 @@ class SearchServiceTest {
     void keywordSearchIsRankedByTfIdf() throws Exception {
         JsonObject body = json("/search?q=island");
         assertEquals(3, body.get("total").getAsInt());
-        assertEquals(List.of(5, 12, 30), ids(body));  // Robinson tiene tf=3
+        assertEquals(List.of(5, 12, 30), ids(body));  // Robinson has tf=3
         assertEquals("Robinson Crusoe", body.getAsJsonArray("results").get(0).getAsJsonObject().get("title").getAsString());
     }
 

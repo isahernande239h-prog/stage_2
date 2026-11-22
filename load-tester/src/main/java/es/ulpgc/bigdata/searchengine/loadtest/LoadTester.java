@@ -17,12 +17,12 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Generador de carga para GET /search. Bucle cerrado: C clientes, cada uno manda una peticion y
- * espera la respuesta antes de mandar la siguiente. Reparte entre replicas en round-robin.
+ * Load generator for GET /search. Closed loop: C clients, each one sends a request and
+ * waits for the response before sending the next one. Spreads requests over the replicas round-robin.
  *
  *   java -jar load-tester.jar --urls http://127.0.0.1:7003 --concurrency 8 --duration 10 --warmup 3
  *
- * Escribe una linea JSON con peticiones/s, percentiles de latencia y errores.
+ * Prints one JSON line with requests/s, latency percentiles and errors.
  */
 public class LoadTester {
     static final String[] QUERIES = {"adventure", "island", "whale", "love letter", "sea ship", "war peace",
@@ -69,7 +69,7 @@ public class LoadTester {
                             ok = false;
                         }
                         long t1 = System.nanoTime();
-                        if (t0 < measureFrom) continue;   // calentamiento
+                        if (t0 < measureFrom) continue;   // warm-up
                         if (!ok) err++;
                         if (n == lat.length) lat = Arrays.copyOf(lat, n * 2);
                         lat[n++] = t1 - t0;

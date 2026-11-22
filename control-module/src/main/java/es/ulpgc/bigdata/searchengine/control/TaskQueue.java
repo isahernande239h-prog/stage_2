@@ -15,11 +15,11 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Cola de tareas del orquestador en SQLite (control/control.db). Una tarea por libro.
+ * Orchestrator task queue in SQLite (control/control.db). One task per book.
  *
- * Estados: QUEUED -> INGESTING -> INGESTED -> INDEXING -> INDEXED, o SKIPPED / FAILED.
- * Reclamar una tarea es un solo UPDATE ... RETURNING, que SQLite ejecuta con su bloqueo de escritura:
- * dos workers (aunque esten en procesos distintos) nunca se llevan la misma tarea.
+ * States: QUEUED -> INGESTING -> INGESTED -> INDEXING -> INDEXED, or SKIPPED / FAILED.
+ * Claiming a task is a single UPDATE ... RETURNING, which SQLite runs under its write lock:
+ * two workers (even in different processes) never get the same task.
  */
 public class TaskQueue {
     public record Task(int bookId, String step, int attempts, Long ingestedAt) {}
@@ -65,7 +65,7 @@ public class TaskQueue {
         return c;
     }
 
-    /** Anade libros a la cola. Los que ya estaban no se tocan (encolar es idempotente). */
+    /** Adds books to the queue. The ones already there are left alone (enqueueing is idempotent). */
     public int enqueue(List<Integer> bookIds) throws SQLException {
         long now = System.currentTimeMillis();
         Connection c = conn();
@@ -90,9 +90,9 @@ public class TaskQueue {
     }
 
     /**
-     * Reclama la siguiente tarea. Primero lo que ya se ha descargado y falta indexar (igual que la capa
-     * de control de la fase 1); si no hay, una descarga nueva. Tambien recupera tareas cuyo lease ha
-     * caducado (el worker que las tenia se murio).
+     * Claims the next task. First whatever is already downloaded and still has to be indexed (same as the
+     * control layer in stage 1); if there is none, a new download. It also picks up tasks whose lease has
+     * expired (the worker that had them died).
      */
     public Optional<Task> claim() throws SQLException {
         Optional<Task> t = claim("INDEXING", "INGESTED", "index", "ingested_at, book_id");
@@ -135,7 +135,7 @@ public class TaskQueue {
                 times.get("lock_wait"), times.get("write"), times.get("orchestrator"), bookId);
     }
 
-    /** Error temporal: vuelve al estado anterior y se reintenta mas tarde, o FAILED si ya no quedan intentos. */
+    /** Temporary error: goes back to the previous state and is retried later, or FAILED if there are no attempts left. */
     public void retry(Task task, String backTo, String error, int maxAttempts, boolean countAttempt) throws SQLException {
         int attempts = task.attempts() + (countAttempt ? 1 : 0);
         long now = System.currentTimeMillis();
@@ -149,7 +149,7 @@ public class TaskQueue {
                 + " updated_at = ? WHERE book_id = ?", backTo, attempts, error, now + backoff, now, task.bookId());
     }
 
-    /** Error permanente (el libro no existe o no tiene marcadores): no se reintenta. */
+    /** Permanent error (the book doesn't exist or has no markers): not retried. */
     public void skip(int bookId, String error) throws SQLException {
         update("UPDATE tasks SET state = 'SKIPPED', last_error = ?, lease_until = NULL, updated_at = ? WHERE book_id = ?",
                 error, System.currentTimeMillis(), bookId);

@@ -24,8 +24,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Coste de una busqueda: search = transaccion de lectura en SQLite + clasificacion (lo que hace
- * GET /search sin la parte HTTP); rankOnly = solo la interseccion y el TF-IDF en memoria.
+ * Cost of a search: search = SQLite read transaction + ranking (what GET /search does
+ * without the HTTP part); rankOnly = only the intersection and TF-IDF in memory.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -34,13 +34,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Measurement(iterations = 10, time = 1)
 @Fork(value = 1, jvmArgs = {"-Xms2g", "-Xmx2g"})
 public class QueryBenchmark {
-    // mismas consultas que en los benchmarks de la fase 1 (sin la de solo stop words)
+    // same queries as in the stage 1 benchmarks (without the stop-words-only one)
     static final String[] QUERIES = {"adventure", "island", "whale", "love letter", "sea ship", "war peace",
             "king queen", "murder detective", "ancient rome", "river boat", "mountain snow", "gold treasure",
             "garden flower", "church god", "dark night", "mother child", "science experiment", "liberty freedom",
             "captain storm sea"};
 
-    /** Carpeta de datos con datamarts/datamart.db (el de 400 libros del benchmark de integracion). */
+    /** Data folder with datamarts/datamart.db (the 400-book one from the integration benchmark). */
     @Param({"data"})
     public String dataDir;
 
@@ -51,7 +51,7 @@ public class QueryBenchmark {
     @Setup
     public void setup() {
         index = new SearchIndex(new Datamart(Path.of(dataDir)));
-        // dos terminos sobre 10 000 libros: uno en el 30 % y otro en el 10 %
+        // two terms over 10 000 books: one in 30 % of them and the other in 10 %
         Random rnd = new Random(42);
         synthetic = List.of(postings("a", 10_000, 0.3, rnd), postings("b", 10_000, 0.1, rnd));
     }

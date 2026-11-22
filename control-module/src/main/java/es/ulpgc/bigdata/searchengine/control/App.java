@@ -17,7 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Control Module: orquestador con una pequena API de administracion. */
+/** Control Module: orchestrator with a small admin API. */
 public class App {
     private static final Logger log = LoggerFactory.getLogger(App.class);
 
@@ -69,11 +69,11 @@ public class App {
 
         app.start(port);
         if (Boolean.parseBoolean(config.get("autostart", "true"))) orchestrator.start();
-        log.info("control-module en el puerto {} con {} workers", app.port(), orchestrator.workers());
+        log.info("control-module on port {} with {} workers", app.port(), orchestrator.workers());
         return app;
     }
 
-    /** Cuerpo esperado: {"book_ids": [1342, 11, ...]} con entre 1 y 10000 ids positivos. */
+    /** Expected body: {"book_ids": [1342, 11, ...]} with 1 to 10000 positive ids. */
     static List<Integer> parseIds(String raw) {
         try {
             JsonElement root = JsonParser.parseString(raw);

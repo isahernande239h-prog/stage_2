@@ -70,9 +70,9 @@ class ControlModuleTest {
 
     @Test
     void expiredLeaseCanBeClaimedAgain() throws Exception {
-        TaskQueue q = new TaskQueue(data, 50);   // lease de 50 ms
+        TaskQueue q = new TaskQueue(data, 50);   // 50 ms lease
         q.enqueue(List.of(7));
-        assertTrue(q.claim().isPresent());       // el worker "muere" con la tarea
+        assertTrue(q.claim().isPresent());       // the worker "dies" holding the task
         assertTrue(q.claim().isEmpty());
         Thread.sleep(80);
         assertEquals(7, q.claim().orElseThrow().bookId());
@@ -89,8 +89,8 @@ class ControlModuleTest {
     }
 
     /**
-     * Flujo completo contra servicios falsos: la primera replica de ingesta esta caida, la indexacion
-     * falla una vez con 503 en algunos libros y el libro 13 no existe.
+     * Full flow against fake services: the first ingestion replica is down, indexing
+     * fails once with 503 for some books and book 13 doesn't exist.
      */
     @Test
     void pipelineWithFailures() throws Exception {

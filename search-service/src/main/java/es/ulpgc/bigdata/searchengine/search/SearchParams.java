@@ -5,7 +5,7 @@ import io.javalin.http.Context;
 
 import java.util.Locale;
 
-/** Parametros de GET /search ya validados. Reglas en api/openapi.yaml. */
+/** Already validated parameters of GET /search. Rules in api/openapi.yaml. */
 public record SearchParams(String q, String author, String language, Integer year, int offset, int limit) {
     public static final int DEFAULT_LIMIT = 20;
     public static final int MAX_LIMIT = 100;
@@ -55,7 +55,7 @@ public record SearchParams(String q, String author, String language, Integer yea
             int value = Integer.parseInt(raw.trim());
             if (value >= min && value <= max) return value;
         } catch (NumberFormatException ignored) {
-            // abajo
+            // handled below
         }
         throw ApiError.invalidParameter(name, name + " must be an integer between " + min + " and " + max);
     }

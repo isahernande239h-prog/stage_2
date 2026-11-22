@@ -21,14 +21,14 @@ import java.util.TreeMap;
 import java.util.function.IntPredicate;
 
 /**
- * Lectura del datamart para la busqueda. Cada peticion se hace dentro de una transaccion de lectura:
- * postings, metadatos y version salen del mismo estado publicado aunque Indexing este escribiendo.
+ * Datamart reads for search. Each request runs inside a read transaction:
+ * postings, metadata and version come from the same published state even if Indexing is writing.
  */
 public class SearchIndex {
     record Book(int bookId, String title, String author, String language, Integer year, Integer releaseYear,
                 int terms, int tokens, String indexedAt) {}
 
-    /** Metadatos de todos los libros para una version concreta del indice (son pocos y caben en memoria). */
+    /** Metadata of all books for a given index version (there aren't many, so they fit in memory). */
     record Snapshot(long version, Map<Integer, Book> books) {}
 
     interface ReadTx<T> {
@@ -136,7 +136,7 @@ public class SearchIndex {
         });
     }
 
-    /** Filtros combinados con AND. Un libro sin el dato (p. ej. sin ano) no cumple ese filtro. */
+    /** Filters combined with AND. A book without that field (e.g. no year) doesn't match the filter. */
     private static IntPredicate filter(SearchParams p, Snapshot snap) {
         String author = p.author() == null ? null : p.author().toLowerCase(Locale.ROOT);
         return id -> {

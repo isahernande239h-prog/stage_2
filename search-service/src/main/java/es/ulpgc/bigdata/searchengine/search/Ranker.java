@@ -7,12 +7,12 @@ import java.util.List;
 import java.util.function.IntPredicate;
 
 /**
- * Interseccion AND y puntuacion TF-IDF: score(b) = suma de tf(t,b) * ln(1 + N / df(t)).
- * No depende de la base de datos para poder probarla y medirla aparte (JMH).
+ * AND intersection and TF-IDF scoring: score(b) = sum of tf(t,b) * ln(1 + N / df(t)).
+ * It doesn't depend on the database, so it can be tested and measured on its own (JMH).
  */
 public final class Ranker {
 
-    /** Postings de un termino con los ids ordenados de menor a mayor. */
+    /** Postings of a term, with the ids sorted in ascending order. */
     public record TermPostings(String term, int[] bookIds, int[] tfs) {
         public int df() {
             return bookIds.length;
@@ -21,7 +21,7 @@ public final class Ranker {
 
     public record Hit(int bookId, double score) {}
 
-    /** Orden total: score descendente y, si empatan, book_id ascendente. Asi las paginas son estables. */
+    /** Total order: score descending and, on ties, book_id ascending. This way pages are stable. */
     public static final Comparator<Hit> ORDER = Comparator.comparingDouble(Hit::score).reversed()
             .thenComparingInt(Hit::bookId);
 
@@ -29,7 +29,7 @@ public final class Ranker {
 
     public static List<Hit> rank(List<TermPostings> terms, int totalBooks, IntPredicate filter) {
         if (terms.isEmpty()) return List.of();
-        // se recorre el termino mas raro y se busca en los demas
+        // walk through the rarest term and look up each id in the others
         TermPostings[] sorted = terms.toArray(new TermPostings[0]);
         Arrays.sort(sorted, Comparator.comparingInt(TermPostings::df));
         if (sorted[0].df() == 0) return List.of();

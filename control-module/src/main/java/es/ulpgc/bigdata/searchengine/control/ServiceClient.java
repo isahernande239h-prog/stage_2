@@ -15,8 +15,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Cliente HTTP de un servicio con una o varias replicas. Reparte las llamadas en round-robin y, si una
- * replica no acepta la conexion, prueba la siguiente.
+ * HTTP client for a service with one or more replicas. Spreads the calls round-robin and, if a
+ * replica doesn't accept the connection, tries the next one.
  */
 public class ServiceClient {
     public record Response(int status, JsonObject body) {}
@@ -27,7 +27,7 @@ public class ServiceClient {
     private final AtomicInteger next = new AtomicInteger();
 
     public ServiceClient(List<String> urls, Duration timeout) {
-        if (urls.isEmpty()) throw new IllegalArgumentException("hace falta al menos una URL");
+        if (urls.isEmpty()) throw new IllegalArgumentException("at least one URL is needed");
         this.urls = urls;
         this.timeout = timeout;
     }
@@ -57,13 +57,13 @@ public class ServiceClient {
                         : JsonParser.parseString(resp.body()).getAsJsonObject();
                 return new Response(resp.statusCode(), body);
             } catch (ConnectException | HttpConnectTimeoutException e) {
-                last = e; // replica caida: se prueba la siguiente
+                last = e; // replica down: try the next one
             }
         }
         throw last;
     }
 
-    /** Codigo de error del sobre {"error": {"code": ...}}, o null. */
+    /** Error code from the {"error": {"code": ...}} envelope, or null. */
     public static String errorCode(Response r) {
         return r.body().has("error") ? r.body().getAsJsonObject("error").get("code").getAsString() : null;
     }
