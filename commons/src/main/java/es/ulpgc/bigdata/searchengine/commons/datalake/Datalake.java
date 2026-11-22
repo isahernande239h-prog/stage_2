@@ -17,8 +17,8 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Datalake con el layout "range" elegido en la fase 1: datalake/001000/1342.header.txt y 1342.body.txt.
- * La ruta solo depende del id, asi que repetir una ingesta sobrescribe los mismos ficheros.
+ * Datalake with the "range" layout chosen in stage 1: datalake/001000/1342.header.txt and 1342.body.txt.
+ * The path only depends on the id, so ingesting a book again overwrites the same files.
  */
 public class Datalake {
     public static final Duration STALE_LOCK = Duration.ofMinutes(10);
@@ -32,7 +32,7 @@ public class Datalake {
         try {
             Files.createDirectories(locks);
         } catch (IOException e) {
-            throw new IllegalStateException("no se puede crear " + locks, e);
+            throw new IllegalStateException("cannot create " + locks, e);
         }
     }
 
@@ -52,7 +52,7 @@ public class Datalake {
         return root.resolve(bucket(bookId)).resolve(bookId + ".body.txt");
     }
 
-    /** Ruta que se devuelve en la API, relativa a la carpeta de datos. */
+    /** Path returned by the API, relative to the data folder. */
     public static String publicPath(int bookId) {
         return "datalake/" + bucket(bookId) + "/" + bookId;
     }
@@ -61,7 +61,7 @@ public class Datalake {
         return Files.isRegularFile(headerPath(bookId)) && Files.isRegularFile(bodyPath(bookId));
     }
 
-    /** Escribe los dos ficheros como .tmp y los renombra. El libro solo esta completo al final. */
+    /** Writes both files as .tmp and renames them. The book is only complete at the end. */
     public void write(int bookId, String header, String body) throws IOException {
         Path headerPath = headerPath(bookId), bodyPath = bodyPath(bookId);
         Files.createDirectories(headerPath.getParent());
@@ -81,11 +81,11 @@ public class Datalake {
         return Files.readString(bodyPath(bookId), StandardCharsets.UTF_8);
     }
 
-    // ---------------- lock por libro (entre procesos) ----------------
+    // ---------------- per-book lock (between processes) ----------------
 
     /**
-     * Intenta quedarse con el libro creando datalake/.locks/<id>.lock con CREATE_NEW, que el sistema
-     * operativo hace de forma atomica: si dos replicas lo intentan a la vez, solo una lo consigue.
+     * Tries to take the book by creating datalake/.locks/<id>.lock with CREATE_NEW, which the OS
+     * does atomically: if two replicas try at the same time, only one of them gets it.
      */
     public Optional<BookLock> tryLock(int bookId) throws IOException {
         Path lock = locks.resolve(bookId + ".lock");
@@ -96,7 +96,7 @@ public class Datalake {
                 return Optional.of(new BookLock(lock));
             } catch (FileAlreadyExistsException e) {
                 if (!isStale(lock)) return Optional.empty();
-                Files.deleteIfExists(lock); // de un proceso que murio
+                Files.deleteIfExists(lock); // left by a process that died
             }
         }
         return Optional.empty();
@@ -112,7 +112,7 @@ public class Datalake {
             Instant modified = Files.getLastModifiedTime(lock).toInstant();
             return modified.isBefore(Instant.now().minus(STALE_LOCK));
         } catch (IOException e) {
-            return false; // ya no existe: no hay que romper nada
+            return false; // it's gone already: nothing to break
         }
     }
 
@@ -129,9 +129,9 @@ public class Datalake {
         }
     }
 
-    // ---------------- recorrido y limpieza ----------------
+    // ---------------- scan and cleanup ----------------
 
-    /** Ids con los dos ficheros. */
+    /** Ids that have both files. */
     public Set<Integer> completeBooks() throws IOException {
         Set<Integer> ids = new TreeSet<>();
         scan((id, kinds) -> {
@@ -141,8 +141,8 @@ public class Datalake {
     }
 
     /**
-     * Borra los .tmp y las mitades sueltas que deja una escritura cortada, salvo las de libros
-     * que otro proceso tiene bloqueados en este momento. Devuelve cuantos ficheros ha borrado.
+     * Deletes the .tmp files and the loose halves left by an interrupted write, except for books
+     * that another process has locked right now. Returns how many files it deleted.
      */
     public int removeLeftovers() throws IOException {
         int[] removed = {0};

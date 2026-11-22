@@ -4,8 +4,8 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- Solo agrupa los modulos para compilarlos de una vez (mvn install).
-         Cada servicio es un proyecto Maven con su propio pom y su jar ejecutable. -->
+    <!-- Just groups the modules so they build in one go (mvn install).
+         Each service is a Maven project with its own pom and runnable jar. -->
     <groupId>es.ulpgc.bigdata</groupId>
     <artifactId>search-engine</artifactId>
     <version>1.0.0</version>

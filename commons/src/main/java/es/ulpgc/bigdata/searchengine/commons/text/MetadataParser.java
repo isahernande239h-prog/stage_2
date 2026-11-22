@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Extrae titulo, autor, idioma y anos de la cabecera de Gutenberg (reglas de la fase 1). */
+/** Gets title, author, language and years from the Gutenberg header (stage 1 rules). */
 public final class MetadataParser {
     private static final Pattern FIELD = Pattern.compile("^([A-Za-z][A-Za-z -]*):[ \\t]*(.*)$", Pattern.DOTALL);
     private static final Pattern YEAR = Pattern.compile("(?<![0-9])[0-9]{4}(?![0-9])");
@@ -55,7 +55,7 @@ public final class MetadataParser {
         return new BookMetadata(title, author, language, year, releaseYear);
     }
 
-    /** nombre del campo en minusculas -> lista de valores; cada valor = primera linea + continuaciones. */
+    /** lowercase field name -> list of values; each value = first line + continuation lines. */
     static Map<String, List<List<String>>> fields(String header) {
         Map<String, List<List<String>>> fields = new LinkedHashMap<>();
         List<String> current = null;
@@ -104,7 +104,7 @@ public final class MetadataParser {
                 table.put(parts[0].trim(), parts[1].trim());
             }
         } catch (IOException | NullPointerException e) {
-            throw new IllegalStateException("falta languages.tsv", e);
+            throw new IllegalStateException("languages.tsv is missing", e);
         }
         return Map.copyOf(table);
     }

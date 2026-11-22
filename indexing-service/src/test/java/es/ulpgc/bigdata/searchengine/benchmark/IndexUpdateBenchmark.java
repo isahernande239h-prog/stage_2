@@ -28,9 +28,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Las dos mitades de POST /index/update: preparar el documento (fuera del bloqueo) y publicarlo en el
- * datamart (dentro de la transaccion). Con varios hilos se ve la diferencia: lo primero escala y lo
- * segundo se serializa en el unico escritor de SQLite.
+ * The two halves of POST /index/update: preparing the document (outside the lock) and publishing it to
+ * the datamart (inside the transaction). With several threads you can see the difference: the first one
+ * scales and the second one gets serialized on SQLite's single writer.
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
@@ -44,7 +44,7 @@ public class IndexUpdateBenchmark {
         @Param({"../sample_data/raw/pg64344.txt"})
         public String book;
 
-        /** Carpeta de datos con un datamart ya lleno (vacio = se empieza de cero). Se trabaja sobre una copia. */
+        /** Data folder with an already filled datamart (empty = start from scratch). We work on a copy. */
         @Param({""})
         public String dataDir;
 
@@ -62,7 +62,7 @@ public class IndexUpdateBenchmark {
             work = Files.createTempDirectory("jmh-datamart");
             if (!dataDir.isEmpty()) {
                 Files.createDirectories(work.resolve("datamarts"));
-                // tambien el WAL, que puede tener transacciones que aun no estan en el fichero principal
+                // the WAL too, it can have transactions that aren't in the main file yet
                 for (String name : new String[]{"datamart.db", "datamart.db-wal"}) {
                     Path src = Path.of(dataDir, "datamarts", name);
                     if (Files.exists(src)) {
@@ -81,7 +81,7 @@ public class IndexUpdateBenchmark {
         }
     }
 
-    /** Cada hilo publica su propio libro (id distinto) con su propia conexion. */
+    /** Each thread publishes its own book (different id) with its own connection. */
     @State(Scope.Thread)
     public static class Writer {
         Connection connection;

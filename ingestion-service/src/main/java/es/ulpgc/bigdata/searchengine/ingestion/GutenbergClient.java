@@ -7,7 +7,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 
-/** Descarga pg<id>.txt de gutenberg.org (o de un espejo con las mismas rutas). */
+/** Downloads pg<id>.txt from gutenberg.org (or from a mirror with the same paths). */
 public class GutenbergClient {
     static final int ATTEMPTS = 3;
 
@@ -30,12 +30,12 @@ public class GutenbergClient {
         URI uri = URI.create(baseUrl + "/cache/epub/" + bookId + "/pg" + bookId + ".txt");
         HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(30))
-                .header("User-Agent", "ulpgc-bigdata-stage2/1.0 (proyecto de clase)")
+                .header("User-Agent", "ulpgc-bigdata-stage2/1.0 (class project)")
                 .header("Accept-Encoding", "identity")
                 .GET().build();
         String lastError = null;
         for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
-            if (attempt > 0) Thread.sleep(1000L << (attempt - 1)); // 1 s y 2 s
+            if (attempt > 0) Thread.sleep(1000L << (attempt - 1)); // 1 s and 2 s
             waitTurn();
             HttpResponse<byte[]> resp;
             try {
@@ -61,7 +61,7 @@ public class GutenbergClient {
         throw new IOException(lastError);
     }
 
-    /** Limita el ritmo de este proceso. Con varias replicas, cada una tiene su propio limite. */
+    /** Rate limit for this process. With several replicas, each one has its own limit. */
     private synchronized void waitTurn() throws InterruptedException {
         long wait = lastRequest + minIntervalMs - System.currentTimeMillis();
         if (wait > 0) Thread.sleep(wait);

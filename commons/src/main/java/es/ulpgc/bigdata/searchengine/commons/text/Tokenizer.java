@@ -13,8 +13,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Tokenizador de la fase 1: minusculas, secuencias de letras Unicode, al menos 2 caracteres
- * y sin stop words. La busqueda usa el mismo para que la consulta se trate igual que los libros.
+ * Stage 1 tokenizer: lowercase, runs of Unicode letters, at least 2 characters and no
+ * stop words. Search uses the same one so the query is handled the same way as the books.
  */
 public final class Tokenizer {
     public static final Set<String> STOPWORDS = loadStopwords();
@@ -65,7 +65,7 @@ public final class Tokenizer {
                 if (!line.isBlank()) words.add(line.trim());
             }
         } catch (IOException | NullPointerException e) {
-            throw new IllegalStateException("falta stopwords.txt", e);
+            throw new IllegalStateException("stopwords.txt is missing", e);
         }
         return Set.copyOf(words);
     }

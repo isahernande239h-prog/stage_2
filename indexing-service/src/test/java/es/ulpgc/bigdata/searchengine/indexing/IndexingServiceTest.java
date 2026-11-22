@@ -45,7 +45,7 @@ class IndexingServiceTest {
         app.stop();
     }
 
-    /** Simula lo que deja Ingestion: los dos ficheros y el id en el registro. */
+    /** Fakes what Ingestion leaves behind: the two files and the id in the registry. */
     void ingest(int id, String body) throws Exception {
         new Datalake(data).write(id, "Title: Book " + id + "\n\nAuthor: Someone\n\nLanguage: English", body);
         new IngestionRegistry(data).add(id);

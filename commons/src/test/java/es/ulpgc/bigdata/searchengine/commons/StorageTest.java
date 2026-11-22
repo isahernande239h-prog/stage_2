@@ -73,7 +73,7 @@ class StorageTest {
         ExecutorService pool = Executors.newFixedThreadPool(8);
         List<Future<Boolean>> results = new ArrayList<>();
         for (int i = 0; i < 400; i++) {
-            int id = i % 100;  // cada id se intenta 4 veces
+            int id = i % 100;  // each id is tried 4 times
             results.add(pool.submit(() -> registry.add(id)));
         }
         int added = 0;
@@ -101,7 +101,7 @@ class StorageTest {
         try (Connection w = dm.openWriter()) {
             assertEquals(1, dm.publish(w, book).version());
             assertEquals(2, dm.publish(w, book).version());
-            // nueva version del libro con otros terminos: las postings viejas desaparecen
+            // new version of the book with other terms: the old postings go away
             dm.publish(w, new Datamart.PreparedBook(1, meta, Map.of("whale", 1), 1, "h", "b"));
         }
         try (Connection r = dm.openReader(); Statement st = r.createStatement();
@@ -118,11 +118,11 @@ class StorageTest {
         BookMetadata meta = new BookMetadata("T", "A", "en", null, 2000);
         Map<String, Integer> bad = new HashMap<>();
         bad.put("sea", 1);
-        bad.put(null, 1);   // term es NOT NULL: falla a mitad de la transaccion
+        bad.put(null, 1);   // term is NOT NULL: fails halfway through the transaction
         try (Connection w = dm.openWriter()) {
             dm.publish(w, new Datamart.PreparedBook(1, meta, Map.of("sea", 1), 1, "h", "b"));
             assertThrows(SQLException.class, () -> dm.publish(w, new Datamart.PreparedBook(2, meta, bad, 2, "h", "b")));
-            // otro escritor coge el bloqueo sin esperar y el libro 2 no ha quedado a medias
+            // another writer gets the lock without waiting and book 2 wasn't left half written
             try (Connection other = dm.openWriter(); Statement st = other.createStatement()) {
                 st.execute("PRAGMA busy_timeout = 0");
                 st.execute("BEGIN IMMEDIATE");
@@ -130,7 +130,7 @@ class StorageTest {
             }
             assertEquals(1, Datamart.countBooks(w));
             assertEquals(1, Datamart.version(w));
-            // y la conexion sigue sirviendo
+            // and the connection still works
             assertEquals(2, dm.publish(w, new Datamart.PreparedBook(2, meta, Map.of("ship", 1), 1, "h", "b")).version());
         }
     }

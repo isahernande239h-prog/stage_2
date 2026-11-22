@@ -13,8 +13,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Logica de la ingesta. Un libro solo se anota en el registro (y por tanto se puede indexar)
- * cuando sus dos ficheros ya estan escritos y renombrados.
+ * Ingestion logic. A book only goes into the registry (and so can be indexed) once its
+ * two files are written and renamed.
  */
 public class IngestionService {
     private final Datalake lake;
@@ -35,7 +35,7 @@ public class IngestionService {
             throw new ApiError(409, "in_progress", "book " + bookId + " is being ingested by another request");
         }
         try (Datalake.BookLock ignored = lock.get()) {
-            // puede que otra peticion lo haya terminado justo antes de coger el lock
+            // another request may have finished it right before we got the lock
             if (isAvailable(bookId)) return result(bookId, "already_available", null);
 
             byte[] raw;
@@ -53,7 +53,7 @@ public class IngestionService {
                 throw new ApiError(422, "unsupported_format", "book " + bookId + " has no START/END markers");
             }
             lake.write(bookId, parts.header(), parts.body());
-            registry.add(bookId); // a partir de aqui el libro esta listo para indexar
+            registry.add(bookId); // from here on the book is ready to be indexed
             int bytes = parts.header().getBytes(StandardCharsets.UTF_8).length
                     + parts.body().getBytes(StandardCharsets.UTF_8).length;
             return result(bookId, "downloaded", bytes);
@@ -85,8 +85,8 @@ public class IngestionService {
     }
 
     /**
-     * Al arrancar: borra restos de escrituras cortadas y deja el registro igual que los libros
-     * completos (por si el proceso murio entre renombrar y anotar, o al reves).
+     * At startup: deletes leftovers from interrupted writes and makes the registry match the
+     * complete books (in case the process died between renaming and registering, or the other way round).
      */
     public Map<String, Integer> reconcile() throws IOException {
         int removed = lake.removeLeftovers();
@@ -94,7 +94,7 @@ public class IngestionService {
         Set<Integer> complete = lake.completeBooks();
         Set<Integer> missing = new java.util.TreeSet<>(complete);
         missing.removeAll(before);
-        // se comprueba dentro del lock del registro para no borrar ids que otra replica acaba de anotar
+        // checked inside the registry lock so we don't drop ids that another replica has just added
         registry.retainAndAdd(lake::isComplete, missing);
         Set<Integer> after = registry.read();
         return Map.of("files_removed", removed, "registered", missing.size(),

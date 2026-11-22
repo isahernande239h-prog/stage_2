@@ -13,12 +13,12 @@ import java.util.TreeSet;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * control/downloaded_books.txt: los libros cuya ingesta ha terminado. Es la marca de "listo para
- * indexar". La escribe Ingestion (una o varias replicas) y la leen Indexing y Control.
+ * control/downloaded_books.txt: the books whose ingestion has finished. It is the "ready to index"
+ * mark. Ingestion writes it (one or more replicas) and Indexing and Control read it.
  *
- * Para escribir hacen falta dos cerrojos: el FileLock coordina procesos distintos, pero Java no deja
- * que dos hilos de la misma JVM tengan un FileLock sobre el mismo fichero, asi que los hilos de un
- * proceso se ordenan antes con un ReentrantLock.
+ * Writing needs two locks: the FileLock coordinates different processes, but Java doesn't let
+ * two threads of the same JVM hold a FileLock on the same file, so the threads of one process
+ * are lined up first with a ReentrantLock.
  */
 public class IngestionRegistry {
     private static final ReentrantLock LOCAL = new ReentrantLock();
@@ -42,13 +42,13 @@ public class IngestionRegistry {
         return read().contains(bookId);
     }
 
-    /** Anade el id si no estaba. Devuelve false si ya estaba. */
+    /** Adds the id if it wasn't there. Returns false if it already was. */
     public boolean add(int bookId) throws IOException {
         LOCAL.lock();
         try (FileChannel ch = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.READ,
                 StandardOpenOption.WRITE);
              FileLock ignored = ch.lock()) {
-            // se lee con el mismo canal: cerrar otro canal del mismo fichero soltaria el FileLock
+            // read with the same channel: closing another channel on the same file would release the FileLock
             if (parse(readAll(ch)).contains(bookId)) return false;
             ch.position(ch.size());
             ch.write(ByteBuffer.wrap((bookId + "\n").getBytes(StandardCharsets.UTF_8)));
@@ -59,7 +59,7 @@ public class IngestionRegistry {
         }
     }
 
-    /** Reescribe el registro dejando solo los ids que cumplan la condicion (reconciliacion). */
+    /** Rewrites the registry keeping only the ids that pass the check (reconciliation). */
     public void retainAndAdd(java.util.function.Predicate<Integer> keep, Set<Integer> extra) throws IOException {
         LOCAL.lock();
         try (FileChannel ch = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.READ,
@@ -86,7 +86,7 @@ public class IngestionRegistry {
         return new String(buf.array(), 0, buf.position(), StandardCharsets.UTF_8);
     }
 
-    /** Una ultima linea sin salto se ignora: seria una escritura cortada. */
+    /** A last line without a newline is ignored: it would be an interrupted write. */
     static Set<Integer> parse(String text) {
         Set<Integer> ids = new TreeSet<>();
         int lastNl = text.lastIndexOf('\n');

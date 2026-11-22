@@ -19,8 +19,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Indexacion de libros. La parte cara (leer y tokenizar) se hace fuera del bloqueo de escritura;
- * dentro de la transaccion solo se escribe. El commit es el momento en que el libro se publica.
+ * Book indexing. The expensive part (reading and tokenizing) is done outside the write lock;
+ * inside the transaction we only write. The commit is the moment the book gets published.
  */
 public class IndexingService {
     private static final Logger log = LoggerFactory.getLogger(IndexingService.class);
@@ -29,7 +29,7 @@ public class IndexingService {
     private final IngestionRegistry registry;
     private final Datamart datamart;
     private final RebuildTracker rebuilds;
-    // una conexion por hilo: una conexion JDBC no se debe usar desde dos hilos a la vez
+    // one connection per thread: a JDBC connection shouldn't be used from two threads at once
     private final ThreadLocal<Connection> writers = new ThreadLocal<>();
 
     public IndexingService(Datalake lake, IngestionRegistry registry, Datamart datamart, RebuildTracker rebuilds) {
@@ -49,7 +49,7 @@ public class IndexingService {
                 base + ".header.txt", base + ".body.txt");
     }
 
-    /** Contrato de disponibilidad: el libro esta en el registro y sus dos ficheros existen. */
+    /** Availability contract: the book is in the registry and both of its files exist. */
     private void checkIngested(int bookId) throws IOException {
         if (!registry.contains(bookId) || !lake.isComplete(bookId)) {
             throw new ApiError(409, "not_ingested", "book " + bookId + " has not been ingested yet");
@@ -86,7 +86,7 @@ public class IndexingService {
         return body;
     }
 
-    /** Arranca la reconstruccion en segundo plano. Solo puede haber una a la vez (entre replicas). */
+    /** Starts the rebuild in the background. Only one can run at a time (across replicas). */
     public Map<String, Object> startRebuild() throws IOException {
         if (!rebuilds.tryStart()) {
             throw new ApiError(409, "rebuild_in_progress", "a rebuild is already running");
@@ -116,9 +116,9 @@ public class IndexingService {
                 books = Datamart.countBooks(c);
             }
             rebuilds.finish(books, (System.nanoTime() - start) / 1e9, version);
-            log.info("rebuild terminado: {} libros, version {}", books, version);
+            log.info("rebuild finished: {} books, version {}", books, version);
         } catch (Exception e) {
-            log.error("rebuild fallido", e);
+            log.error("rebuild failed", e);
             rebuilds.fail(e.toString());
         }
     }

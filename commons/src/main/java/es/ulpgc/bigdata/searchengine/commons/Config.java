@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Properties;
 
 /**
- * Configuracion de un servicio. Orden de prioridad: variable de entorno (data.dir -> DATA_DIR),
- * propiedad de la JVM (-Ddata.dir=...), application.properties y por ultimo el valor por defecto.
+ * Service config. Priority order: environment variable (data.dir -> DATA_DIR),
+ * JVM property (-Ddata.dir=...), application.properties and finally the default value.
  */
 public class Config {
     private final Properties file = new Properties();
@@ -17,7 +17,7 @@ public class Config {
         try (InputStream in = Config.class.getClassLoader().getResourceAsStream("application.properties")) {
             if (in != null) file.load(in);
         } catch (IOException e) {
-            throw new IllegalStateException("no se puede leer application.properties", e);
+            throw new IllegalStateException("cannot read application.properties", e);
         }
     }
 

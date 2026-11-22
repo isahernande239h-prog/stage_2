@@ -15,8 +15,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Estado de la reconstruccion, compartido por todas las replicas de Indexing:
- * datamarts/rebuild.lock (quien la esta haciendo) y datamarts/rebuild_status.json (como va).
+ * Rebuild state, shared by all the Indexing replicas:
+ * datamarts/rebuild.lock (who is running it) and datamarts/rebuild_status.json (how it's going).
  */
 public class RebuildTracker {
     private final Path lock;
@@ -30,14 +30,14 @@ public class RebuildTracker {
         clearDeadLock();
     }
 
-    /** Si el proceso que tenia el lock ya no existe (se cayo a mitad), el lock se libera. */
+    /** If the process holding the lock no longer exists (it crashed halfway), the lock is released. */
     private void clearDeadLock() throws IOException {
         if (!Files.exists(lock)) return;
         try {
             long pid = Long.parseLong(Files.readString(lock).trim());
             if (ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false)) return;
         } catch (NumberFormatException ignored) {
-            // contenido raro: se trata como abandonado
+            // weird content: treat it as abandoned
         }
         Files.deleteIfExists(lock);
         Map<String, Object> status = read();
@@ -83,7 +83,7 @@ public class RebuildTracker {
             write(status);
             Files.deleteIfExists(lock);
         } catch (IOException ignored) {
-            // no hay mucho mas que hacer
+            // not much else we can do
         }
     }
 

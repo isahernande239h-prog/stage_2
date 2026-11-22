@@ -29,7 +29,7 @@ class TextTest {
 
     @Test
     void decodeRemovesBom() {
-        assertEquals("hola", BookSplitter.decode(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, 'h', 'o', 'l', 'a'}));
+        assertEquals("hi", BookSplitter.decode(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, 'h', 'i'}));
     }
 
     @Test

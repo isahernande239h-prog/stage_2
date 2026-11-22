@@ -26,14 +26,14 @@ public class App {
                 new GutenbergClient(config.get("gutenberg.base.url", "https://www.gutenberg.org"),
                         config.getLong("ingest.min.interval.ms", 1000)));
 
-        log.info("reconciliacion al arrancar: {}", service.reconcile());
+        log.info("reconciliation at startup: {}", service.reconcile());
 
         Javalin app = Server.create("ingestion-service", config, List.of());
         app.post("/ingest/{book_id}", ctx -> ctx.json(service.ingest(Server.bookId(ctx.pathParam("book_id")))));
         app.get("/ingest/status/{book_id}", ctx -> ctx.json(service.status(Server.bookId(ctx.pathParam("book_id")))));
         app.get("/ingest/list", ctx -> ctx.json(service.list()));
         app.start(port);
-        log.info("ingestion-service en el puerto {} (datos en {})", app.port(), dataDir.toAbsolutePath());
+        log.info("ingestion-service on port {} (data in {})", app.port(), dataDir.toAbsolutePath());
         return app;
     }
 }

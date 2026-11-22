@@ -32,7 +32,7 @@ public class App {
         app.get("/index/rebuild/status", ctx -> ctx.json(rebuilds.read()));
         app.get("/index/status", ctx -> ctx.json(service.status()));
         app.start(port);
-        log.info("indexing-service en el puerto {} (datos en {})", app.port(), dataDir.toAbsolutePath());
+        log.info("indexing-service on port {} (data in {})", app.port(), dataDir.toAbsolutePath());
         return app;
     }
 }

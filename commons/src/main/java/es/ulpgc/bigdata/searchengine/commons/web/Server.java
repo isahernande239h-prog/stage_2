@@ -16,7 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Lo que comparten los tres servicios: JSON con Gson, formato de errores, /health y pool de hilos. */
+/** What the three services share: JSON with Gson, error format, /health and the thread pool. */
 public final class Server {
     public static final Gson GSON = new GsonBuilder().serializeNulls().disableHtmlEscaping()
             .setObjectToNumberStrategy(ToNumberPolicy.LONG_OR_DOUBLE).create();
@@ -25,8 +25,8 @@ public final class Server {
     private Server() {}
 
     /**
-     * Si http.max.threads es 0 se deja el pool por defecto de Javalin 6.1.3 (QueuedThreadPool de
-     * 8 a 250 hilos). Si no, se usa un pool fijo de ese tamano.
+     * If http.max.threads is 0, Javalin 6.1.3's default pool is kept (QueuedThreadPool with
+     * 8 to 250 threads). Otherwise a fixed pool of that size is used.
      */
     public static Javalin create(String service, Config config, List<String> corsOrigins) {
         int maxThreads = config.getInt("http.max.threads", 0);
@@ -51,10 +51,10 @@ public final class Server {
 
         app.exception(ApiError.class, (e, ctx) -> ctx.status(e.status()).json(e.body()));
         app.exception(Exception.class, (e, ctx) -> {
-            log.error("error en {} {}", ctx.method(), ctx.path(), e);
+            log.error("error in {} {}", ctx.method(), ctx.path(), e);
             ctx.status(500).json(new ApiError(500, "internal_error", e.getMessage()).body());
         });
-        // rutas que no existen (404) o metodo equivocado (405): mismo formato de error que el resto
+        // routes that don't exist (404) or wrong method (405): same error format as the rest
         app.exception(HttpResponseException.class, (e, ctx) -> {
             String code = e.getStatus() == 404 ? "not_found" : "http_" + e.getStatus();
             ctx.status(e.getStatus()).json(new ApiError(e.getStatus(), code, e.getMessage()).body());
@@ -71,13 +71,13 @@ public final class Server {
         return app;
     }
 
-    /** Lee un id de libro de la ruta; 400 si no es un entero positivo. */
+    /** Reads a book id from the path; 400 if it isn't a positive integer. */
     public static int bookId(String raw) {
         try {
             int id = Integer.parseInt(raw);
             if (id > 0 && id <= 9_999_999) return id;
         } catch (NumberFormatException ignored) {
-            // abajo
+            // handled below
         }
         throw ApiError.invalidParameter("book_id", "book_id must be a positive integer");
     }

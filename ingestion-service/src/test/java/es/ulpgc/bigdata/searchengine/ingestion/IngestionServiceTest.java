@@ -50,7 +50,7 @@ class IngestionServiceTest {
             } else {
                 downloads.incrementAndGet();
                 try {
-                    Thread.sleep(200); // para que las peticiones concurrentes se solapen
+                    Thread.sleep(200); // so the concurrent requests overlap
                 } catch (InterruptedException ignored) {
                 }
                 ex.sendResponseHeaders(200, body.length);
@@ -94,7 +94,7 @@ class IngestionServiceTest {
         assertEquals("available", json(call("GET", "/ingest/status/1")).get("status").getAsString());
         assertEquals(1, json(call("GET", "/ingest/list")).get("count").getAsInt());
 
-        // repetir no vuelve a descargar
+        // doing it again doesn't download again
         assertEquals("already_available", json(call("POST", "/ingest/1")).get("status").getAsString());
         assertEquals(1, downloads.get());
     }
@@ -132,9 +132,9 @@ class IngestionServiceTest {
         app.stop();
         Path bucket = data.resolve("datalake/000000");
         Files.createDirectories(bucket);
-        Files.writeString(bucket.resolve("5.header.txt"), "h");     // completo pero sin registrar
+        Files.writeString(bucket.resolve("5.header.txt"), "h");     // complete but not registered
         Files.writeString(bucket.resolve("5.body.txt"), "b");
-        Files.writeString(bucket.resolve("6.body.txt"), "b");       // mitad suelta
+        Files.writeString(bucket.resolve("6.body.txt"), "b");       // loose half
         Files.writeString(bucket.resolve("6.header.txt.tmp"), "h");
         app = App.start(new Config(), 0);
         assertEquals("5\n", Files.readString(data.resolve("control/downloaded_books.txt")));

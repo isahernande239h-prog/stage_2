@@ -3,7 +3,7 @@ package es.ulpgc.bigdata.searchengine.commons.web;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Error con su codigo HTTP. Todas las APIs lo devuelven igual: {"error": {"code", "message", ...}}. */
+/** Error with its HTTP status. All the APIs return it the same way: {"error": {"code", "message", ...}}. */
 public class ApiError extends RuntimeException {
     private final int status;
     private final String code;

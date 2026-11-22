@@ -23,8 +23,8 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Trabajo de CPU de la indexacion de un libro: separar cabecera y cuerpo, sacar metadatos y tokenizar.
- * No comparten estado mutable, asi que se pueden lanzar con varios hilos (-t) para ver como escalan.
+ * CPU work of indexing one book: splitting header and body, getting the metadata and tokenizing.
+ * They share no mutable state, so they can be run with several threads (-t) to see how they scale.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit;
 @Fork(value = 1, jvmArgs = {"-Xms2g", "-Xmx2g"})
 public class TextProcessingBenchmark {
 
-    /** Libro en texto plano tal como llega de Gutenberg. */
+    /** Plain text book, as it comes from Gutenberg. */
     @Param({"../sample_data/raw/pg64344.txt"})
     public String book;
 

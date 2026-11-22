@@ -17,10 +17,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Datamart en un solo fichero SQLite (modo WAL): metadatos, postings y la version publicada.
- * Al estar todo en la misma base, un libro se publica con una sola transaccion: o se ve entero o no
- * se ve. WAL permite que la busqueda lea mientras la indexacion escribe; SQLite solo admite un
- * escritor a la vez y los demas esperan el bloqueo (busy_timeout).
+ * Datamart in a single SQLite file (WAL mode): metadata, postings and the published version.
+ * Since everything is in the same database, a book is published in one transaction: it is either
+ * fully visible or not at all. WAL lets search read while indexing writes; SQLite only allows one
+ * writer at a time and the rest wait for the lock (busy_timeout).
  */
 public class Datamart {
     public static final int BUSY_TIMEOUT_MS = 60_000;
@@ -45,13 +45,13 @@ public class Datamart {
                         CREATE TABLE IF NOT EXISTS postings (
                             term TEXT NOT NULL, book_id INTEGER NOT NULL, tf INTEGER NOT NULL,
                             PRIMARY KEY (term, book_id)) WITHOUT ROWID""");
-                // para borrar las postings de un libro al reindexarlo
+                // to delete a book's postings when it is reindexed
                 st.executeUpdate("CREATE INDEX IF NOT EXISTS postings_by_book ON postings(book_id)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT)");
                 st.executeUpdate("INSERT OR IGNORE INTO state VALUES ('version', '0'), ('last_update', NULL)");
             }
         } catch (IOException | SQLException e) {
-            throw new IllegalStateException("no se puede abrir el datamart " + file, e);
+            throw new IllegalStateException("cannot open the datamart " + file, e);
         }
     }
 
@@ -64,9 +64,9 @@ public class Datamart {
         cfg.setJournalMode(SQLiteConfig.JournalMode.WAL);
         cfg.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
         cfg.setBusyTimeout(BUSY_TIMEOUT_MS);
-        // Las transacciones de escritura se abren y cierran a mano (begin/commit de abajo). Con
-        // TransactionMode.IMMEDIATE, el commit() de sqlite-jdbc hace "commit;" y a continuacion otra vez
-        // "begin immediate;", asi que cada libro cogia el bloqueo de escritura dos veces.
+        // Write transactions are opened and closed by hand (begin/commit below). With
+        // TransactionMode.IMMEDIATE, sqlite-jdbc's commit() runs "commit;" and then "begin immediate;"
+        // again right away, so each book took the write lock twice.
         return cfg.createConnection("jdbc:sqlite:" + file);
     }
 
@@ -77,10 +77,10 @@ public class Datamart {
         return cfg.createConnection("jdbc:sqlite:" + file);
     }
 
-    /** Publica (o republica) un libro. Repetirlo deja las mismas filas: solo sube la version. */
+    /** Publishes (or republishes) a book. Doing it again leaves the same rows: only the version goes up. */
     public PublishResult publish(Connection writer, PreparedBook book) throws SQLException {
         long t0 = System.nanoTime();
-        begin(writer);   // aqui se espera el bloqueo de escritura (hasta BUSY_TIMEOUT_MS)
+        begin(writer);   // this is where we wait for the write lock (up to BUSY_TIMEOUT_MS)
         long t1 = System.nanoTime();
         try {
             try (PreparedStatement del = writer.prepareStatement("DELETE FROM postings WHERE book_id = ?")) {
@@ -102,9 +102,9 @@ public class Datamart {
     }
 
     /**
-     * Reconstruye todo en una transaccion. Los libros ya preparados se escriben tal cual. La lista de
-     * libros registrados se lee despues de tener el bloqueo: si mientras se preparaba se ha ingerido
-     * (e indexado) alguno mas, se prepara aqui dentro para no perderlo al borrar las tablas.
+     * Rebuilds everything in one transaction. Books already prepared are written as they are. The list
+     * of registered books is read after taking the lock: if more were ingested (and indexed) while we were
+     * preparing, they get prepared in here so they aren't lost when the tables are cleared.
      */
     public long rebuild(Connection writer, List<PreparedBook> prepared,
                         java.util.concurrent.Callable<java.util.Set<Integer>> registered,
@@ -141,7 +141,7 @@ public class Datamart {
         }
     }
 
-    /** Deshace la transaccion sin tapar el error original (SQLite a veces ya la ha deshecho solo). */
+    /** Rolls back without hiding the original error (sometimes SQLite has already rolled back on its own). */
     private static void rollback(Connection c, Exception cause) {
         try {
             if (!c.isClosed()) exec(c, "ROLLBACK");
@@ -210,7 +210,7 @@ public class Datamart {
         }
     }
 
-    /** Tamano del fichero mas el WAL que aun no se ha volcado. */
+    /** Size of the file plus the WAL that hasn't been checkpointed yet. */
     public long sizeBytes() {
         long size = 0;
         for (String suffix : new String[]{"", "-wal"}) {
@@ -218,7 +218,7 @@ public class Datamart {
             try {
                 if (Files.exists(p)) size += Files.size(p);
             } catch (IOException ignored) {
-                // puede desaparecer en un checkpoint
+                // it can disappear during a checkpoint
             }
         }
         return size;

@@ -6,7 +6,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
-/** Separa cabecera y cuerpo con los marcadores START/END (mismas reglas que en la fase 1). */
+/** Splits header and body using the START/END markers (same rules as in stage 1). */
 public final class BookSplitter {
     private static final Pattern START = Pattern.compile(
             "\\*\\*\\*[ \\t]*START OF (THE|THIS) PROJECT GUTENBERG E-?BOOK", Pattern.CASE_INSENSITIVE);
@@ -31,7 +31,7 @@ public final class BookSplitter {
                     .decode(ByteBuffer.wrap(raw)).toString();
             return text.startsWith("﻿") ? text.substring(1) : text;
         } catch (CharacterCodingException e) {
-            throw new IllegalStateException(e); // con REPLACE no deberia pasar
+            throw new IllegalStateException(e); // shouldn't happen with REPLACE
         }
     }
 
@@ -61,7 +61,7 @@ public final class BookSplitter {
         return new Parts(trimAscii(header), trimAscii(body));
     }
 
-    /** Solo espacios ASCII; String.strip() quitaria tambien espacios Unicode. */
+    /** ASCII whitespace only; String.strip() would also remove Unicode spaces. */
     public static String trimAscii(String s) {
         int start = 0, end = s.length();
         while (start < end && isAsciiSpace(s.charAt(start))) start++;

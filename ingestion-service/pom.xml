@@ -37,7 +37,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>
             </plugin>
-            <!-- jar ejecutable con todas las dependencias: java -jar target/ingestion-service.jar -->
+            <!-- runnable jar with all the dependencies: java -jar target/ingestion-service.jar -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
