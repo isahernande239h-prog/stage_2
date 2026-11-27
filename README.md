@@ -1,5 +1,7 @@
 # Stage 2 - Service-oriented architecture
 
+[![tests](https://github.com/isahernande239h-prog/stage_2/actions/workflows/tests.yml/badge.svg)](https://github.com/isahernande239h-prog/stage_2/actions/workflows/tests.yml)
+
 Second stage of the Big Data project (Degree in Data Science and Engineering, ULPGC). The data layer
 from [stage 1](https://github.com/isahernande239h-prog/stage_1) is split into independent services that
 talk to each other over REST:
@@ -140,6 +142,8 @@ More examples in [api-checks/requests.http](api-checks/requests.http).
   invalid parameters, pagination, CORS, idempotency, 8 simultaneous ingestions of the same book,
   rebuild and a replica going down. The results are saved in
   [api-checks/results/api_checks.md](api-checks/results/api_checks.md).
+- On GitHub, every push runs `mvn install` (the JUnit tests) and validates `api/openapi.yaml` with
+  `openapi-spec-validator` (`.github/workflows/tests.yml`).
 
 ## Benchmarks
 
