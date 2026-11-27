@@ -1,0 +1,28 @@
+# Runs the JUnit tests of all the modules and checks that the OpenAPI spec is valid, on every push.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  junit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - run: mvn -B install
+
+  openapi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "openapi-spec-validator>=0.7"
+      - run: openapi-spec-validator api/openapi.yaml
