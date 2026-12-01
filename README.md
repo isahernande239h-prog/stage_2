@@ -143,7 +143,8 @@ More examples in [api-checks/requests.http](api-checks/requests.http).
   rebuild and a replica going down. The results are saved in
   [api-checks/results/api_checks.md](api-checks/results/api_checks.md).
 - On GitHub, every push runs `mvn install` (the JUnit tests) and validates `api/openapi.yaml` with
-  `openapi-spec-validator` (`.github/workflows/tests.yml`).
+  `openapi-spec-validator` (`.github/workflows/tests.yml`). A third job deploys the services on the sample data and runs
+  `run_api_checks.py` against them, so the API checks are repeated on every push too.
 
 ## Benchmarks
 
